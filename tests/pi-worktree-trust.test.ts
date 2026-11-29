@@ -9,19 +9,33 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { homedir, tmpdir } from "node:os";
+import { join, relative } from "node:path";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import { pathToFileURL } from "node:url";
 
-import extension, {
+// Pi maps this package import for extensions at runtime. Point Node at the
+// installed package as well so the tests exercise the same public store API.
+const piPackageDir = process.env.PI_PACKAGE_DIR ?? join(homedir(), ".local/share/pi/package");
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "@earendil-works/pi-coding-agent") {
+      return nextResolve(pathToFileURL(join(piPackageDir, "dist/index.js")).href, context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+
+const { ProjectTrustStore } = await import("@earendil-works/pi-coding-agent");
+const {
+  default: extension,
   decideWorktreeTrust,
   explainWorktreeTrust,
-  nearestDecision,
-  readTrustStore,
   worktreeInfo,
-} from "../configs/home/pi/agent/extensions/worktree-trust.ts";
+} = await import("../configs/home/pi/agent/extensions/worktree-trust.ts");
 
 type TrustHandler = (event: { cwd: string }) => Promise<{ trusted: string; remember?: boolean }>;
 
@@ -58,14 +72,30 @@ const worktreeA = makeWorktree(repo, "a");
 const worktreeB = makeWorktree(repo, "b");
 const other = makeRepo("other");
 
-// ── Extension: inheritance ──────────────────────────────────────────────────
+/** A fresh agent directory holding `store` as its trust.json. */
+function agentDirWith(name: string, store: Record<string, boolean | null> | string): string {
+  const agentDir = join(base, name);
+  mkdirSync(agentDir, { recursive: true });
+  const contents = typeof store === "string" ? store : `${JSON.stringify(store, null, 2)}\n`;
+  writeFileSync(join(agentDir, "trust.json"), contents);
+  return agentDir;
+}
+
+let nextStore = 0;
+
+/** A Pi agent directory backed by a fresh trust-store fixture. */
+function storeWith(store: Record<string, boolean | null>): string {
+  return agentDirWith(`store-${nextStore++}`, store);
+}
+
+// ── Extension: inheritance ───────────────────────────────────────────────────
 
 test("a linked worktree inherits trust from the trusted main checkout", () => {
-  assert.equal(decideWorktreeTrust(worktreeA, { [repo]: true }), "yes");
+  assert.equal(decideWorktreeTrust(worktreeA, storeWith({ [repo]: true })), "yes");
 });
 
 test("a linked worktree inherits trust from a trusted sibling worktree", () => {
-  assert.equal(decideWorktreeTrust(worktreeB, { [worktreeA]: true }), "yes");
+  assert.equal(decideWorktreeTrust(worktreeB, storeWith({ [worktreeA]: true })), "yes");
 });
 
 test("a linked worktree has its own git directory under the common one", () => {
@@ -76,7 +106,7 @@ test("a linked worktree has its own git directory under the common one", () => {
 });
 
 test("the explanation names the trusted checkout", () => {
-  const explanation = explainWorktreeTrust(worktreeA, { [repo]: true });
+  const explanation = explainWorktreeTrust(worktreeA, storeWith({ [repo]: true }));
   assert.equal(explanation.decision, "yes");
   assert.match(explanation.reason, new RegExp(`${repo} is a trusted checkout`));
 });
@@ -84,83 +114,128 @@ test("the explanation names the trusted checkout", () => {
 // ── Extension: negative cases ───────────────────────────────────────────────
 
 test("an unrelated repository's approval is not inherited", () => {
-  assert.equal(decideWorktreeTrust(worktreeA, { [other]: true }), "undecided");
+  assert.equal(decideWorktreeTrust(worktreeA, storeWith({ [other]: true })), "undecided");
 });
 
 test("no saved approval leaves the decision to Pi", () => {
-  assert.equal(decideWorktreeTrust(worktreeA, {}), "undecided");
+  assert.equal(decideWorktreeTrust(worktreeA, storeWith({})), "undecided");
 });
 
 test("an explicit denial that applies to the target is preserved", () => {
-  assert.equal(decideWorktreeTrust(worktreeA, { [worktreeA]: false, [repo]: true }), "undecided");
+  assert.equal(
+    decideWorktreeTrust(worktreeA, storeWith({ [worktreeA]: false, [repo]: true })),
+    "undecided",
+  );
 });
 
 test("an existing trust decision for the target is deferred to Pi", () => {
-  assert.equal(decideWorktreeTrust(worktreeA, { [worktreeA]: true, [repo]: true }), "undecided");
+  assert.equal(
+    decideWorktreeTrust(worktreeA, storeWith({ [worktreeA]: true, [repo]: true })),
+    "undecided",
+  );
 });
 
 test("a parent directory's approval is not inherited", () => {
-  assert.equal(nearestDecision({ [base]: true }, worktreeA), true);
-  assert.equal(decideWorktreeTrust(worktreeA, { [base]: true }), "undecided");
+  const agentDir = storeWith({ [base]: true });
+  assert.equal(new ProjectTrustStore(agentDir).getEntry(worktreeA)?.decision, true);
+  assert.equal(decideWorktreeTrust(worktreeA, agentDir), "undecided");
+});
+
+test("a candidate checkout's parent approval is not inherited", () => {
+  const nested = makeRepo("nested/repo");
+  const target = join(base, "external-wt");
+  execFileSync("git", ["-C", nested, "worktree", "add", "-q", target, "-b", "external"]);
+  const agentDir = storeWith({ [join(base, "nested")]: true });
+  assert.equal(new ProjectTrustStore(agentDir).getEntry(target), null);
+  assert.equal(decideWorktreeTrust(target, agentDir), "undecided");
+});
+
+test("a moved worktree remains a valid trusted checkout", () => {
+  const original = makeWorktree(repo, "moved-source");
+  const moved = join(base, "moved-worktree");
+  renameSync(original, moved);
+  assert.equal(decideWorktreeTrust(worktreeA, storeWith({ [moved]: true })), "yes");
+});
+
+test("a relative agent directory resolves to the same trust store", () => {
+  const agentDir = storeWith({ [repo]: true });
+  assert.equal(decideWorktreeTrust(worktreeA, relative(process.cwd(), agentDir)), "yes");
+});
+
+test("a BOM-prefixed trust store remains valid", () => {
+  const agentDir = agentDirWith("bom-store", `\uFEFF${JSON.stringify({ [repo]: true })}`);
+  assert.equal(decideWorktreeTrust(worktreeA, agentDir), "yes");
 });
 
 test("the main checkout itself does not inherit", () => {
-  assert.equal(decideWorktreeTrust(repo, { [worktreeA]: true }), "undecided");
+  assert.equal(decideWorktreeTrust(repo, storeWith({ [worktreeA]: true })), "undecided");
 });
 
 test("a stale approval path is ignored", () => {
   const missing = join(base, "gone");
-  assert.equal(decideWorktreeTrust(worktreeA, { [missing]: true }), "undecided");
+  assert.equal(decideWorktreeTrust(worktreeA, storeWith({ [missing]: true })), "undecided");
 });
 
 test("an approval for a subdirectory is not treated as a checkout root", () => {
-  assert.equal(decideWorktreeTrust(worktreeA, { [join(repo, "configs")]: true }), "undecided");
+  assert.equal(
+    decideWorktreeTrust(worktreeA, storeWith({ [join(repo, "configs")]: true })),
+    "undecided",
+  );
 });
 
-// ── Extension: decline reasons ──────────────────────────────────────────────
+// ── Extension: decline reasons ───────────────────────────────────────────────
 
 test("a plain directory reports a failed Git identification", () => {
   const plain = join(base, "plain");
   mkdirSync(plain);
-  assert.match(explainWorktreeTrust(plain, {}).reason, /Git could not identify/);
+  assert.match(explainWorktreeTrust(plain, storeWith({})).reason, /Git could not identify/);
 });
 
 test("a bare repository reports that it is no work tree", () => {
   const bare = join(base, "bare.git");
   execFileSync("git", ["init", "-q", "--bare", bare]);
-  assert.match(explainWorktreeTrust(bare, {}).reason, /not inside a Git work tree/);
+  assert.match(explainWorktreeTrust(bare, storeWith({})).reason, /not inside a Git work tree/);
 });
 
 test("the main checkout says it is not a linked worktree", () => {
-  assert.match(explainWorktreeTrust(repo, { [worktreeA]: true }).reason, /not a linked worktree/);
+  assert.match(
+    explainWorktreeTrust(repo, storeWith({ [worktreeA]: true })).reason,
+    /not a linked worktree/,
+  );
 });
 
 test("an applicable saved denial is named", () => {
   assert.match(
-    explainWorktreeTrust(worktreeA, { [worktreeA]: false, [repo]: true }).reason,
+    explainWorktreeTrust(worktreeA, storeWith({ [worktreeA]: false, [repo]: true })).reason,
     /a saved denial applies/,
   );
 });
 
 test("an approval of another repository is named", () => {
-  assert.match(explainWorktreeTrust(worktreeA, { [other]: true }).reason, /another repository/);
+  assert.match(
+    explainWorktreeTrust(worktreeA, storeWith({ [other]: true })).reason,
+    /another repository/,
+  );
 });
 
 test("a stale approval is named", () => {
-  assert.match(explainWorktreeTrust(worktreeA, { [join(base, "gone")]: true }).reason, /missing/);
+  assert.match(
+    explainWorktreeTrust(worktreeA, storeWith({ [join(base, "gone")]: true })).reason,
+    /missing/,
+  );
 });
 
 test("a subdirectory approval is named", () => {
   const subdirectory = join(repo, "configs");
   mkdirSync(subdirectory, { recursive: true });
   assert.match(
-    explainWorktreeTrust(worktreeA, { [subdirectory]: true }).reason,
+    explainWorktreeTrust(worktreeA, storeWith({ [subdirectory]: true })).reason,
     /not a checkout root/,
   );
 });
 
 test("an empty store names the missing approval", () => {
-  assert.match(explainWorktreeTrust(worktreeA, {}).reason, /no trusted checkout shares/);
+  assert.match(explainWorktreeTrust(worktreeA, storeWith({})).reason, /no trusted checkout shares/);
 });
 
 // ── Extension: project_trust handler ────────────────────────────────────────
@@ -193,15 +268,6 @@ async function withAgentDir(agentDir: string, run: () => Promise<void>): Promise
       process.env.PI_CODING_AGENT_DIR = previous;
     }
   }
-}
-
-/** A fresh agent directory holding `store` as its trust.json. */
-function agentDirWith(name: string, store: Record<string, boolean | null> | string): string {
-  const agentDir = join(base, name);
-  mkdirSync(agentDir, { recursive: true });
-  const contents = typeof store === "string" ? store : `${JSON.stringify(store, null, 2)}\n`;
-  writeFileSync(join(agentDir, "trust.json"), contents);
-  return agentDir;
 }
 
 test("the handler grants trust without asking Pi to remember it", async () => {
@@ -282,17 +348,17 @@ test("nothing is traced without PI_WORKTREE_TRUST_DEBUG", async () => {
   assert.equal(traced, "");
 });
 
-// ── Extension: store reading ────────────────────────────────────────────────
+// ── Extension: store errors ─────────────────────────────────────────────────
 
-test("a missing trust store reads as empty", () => {
-  assert.deepEqual(readTrustStore(join(base, "absent", "trust.json")), {});
+test("a missing trust store leaves the decision to Pi", () => {
+  const agentDir = join(base, "absent-agent");
+  assert.equal(new ProjectTrustStore(agentDir).getEntry(worktreeA), null);
+  assert.equal(decideWorktreeTrust(worktreeA, agentDir), "undecided");
 });
 
-test("an invalid trust store throws instead of deciding", () => {
-  const bad = join(base, "bad-trust.json");
-  writeFileSync(bad, "{not json");
-  assert.throws(() => readTrustStore(bad));
-  const wrongShape = join(base, "wrong-shape.json");
-  writeFileSync(wrongShape, '{"maybe": "yes"}');
-  assert.throws(() => readTrustStore(wrongShape));
+test("an invalid trust store defers instead of deciding", () => {
+  const bad = agentDirWith("bad-trust", "{not json");
+  assert.equal(decideWorktreeTrust(worktreeA, bad), "undecided");
+  const wrongShape = agentDirWith("wrong-shape", '{"maybe": "yes"}');
+  assert.equal(decideWorktreeTrust(worktreeA, wrongShape), "undecided");
 });
