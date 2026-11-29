@@ -1,6 +1,7 @@
 {
   pkgs,
   config,
+  stateVersion,
   ...
 }:
 {
@@ -13,7 +14,7 @@
       tree
       mdroll
     ];
-    stateVersion = "26.05";
+    stateVersion = stateVersion;
     username = "hasundue";
   };
   imports = [

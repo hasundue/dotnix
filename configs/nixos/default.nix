@@ -2,6 +2,7 @@
   config,
   pkgs,
   lib,
+  stateVersion,
   ...
 }:
 
@@ -74,7 +75,7 @@
   };
 
   system = {
-    stateVersion = "26.05";
+    stateVersion = stateVersion;
   };
 
   users.users.hasundue = {

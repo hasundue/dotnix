@@ -138,9 +138,11 @@
         }
         // self.packages.${system}
       );
+      stateVersion = "26.11";
       metaConfig = system: {
         # Make sure to avoid evaluation of nixpkgs
         _module.args.pkgs = lib.mkForce pkgsFor.${system};
+        _module.args.stateVersion = stateVersion;
         # Consumed by ./nixos/_overlays-compat.nix
         nix.nixPath = [ "nixos-config=${self.outPath}" ];
         nixpkgs.overlays = overlays;
@@ -156,6 +158,7 @@
           modules = [
             {
               home-manager.sharedModules = [
+                { _module.args.stateVersion = stateVersion; }
                 agenix.homeManagerModules.default
                 mcp-servers-nix.homeManagerModules.default
               ];
