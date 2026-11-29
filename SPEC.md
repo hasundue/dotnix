@@ -35,7 +35,8 @@ session_lang: ja
   すため，フォールバックは持たない．
 - コピー後の job 書き込みや起動が失敗した場合，destination ペインに agent が無け
   れば用意したコピーを削除する．agent が居る，またはペインを確認できない場合は
-  コピーを残し，その旨をエラーに含める．
+  コピーを残す．tool のエラーにはその旨を含める．job を積む前の失敗は tool が，
+  action 内の起動失敗は `handoff.sh` が同じ判定で削除する．
 - `configs/home/herdr/worktree-handoff.nix` は起動引数を
   `--fork "$session"` から `--session "$session"` に変える．job の `session` は
   用意済みファイルのパスになる．`--fork` 経路は残さない．
@@ -99,6 +100,11 @@ session_lang: ja
   - [x] `plugin action invoke` を失敗させた move で，ツールがエラーを返し，移動
         先 session dir に該当 ID のファイルが無い．`simulated handoff action
         failure` を返し，state dir は 10 ファイルのまま，session dir は空だっ
+        た．
+  - [x] action 内の `agent start` を失敗させた job で，free な pane なら session
+        ファイルが削除され，agent の居る pane なら残る．不正な agent 名の job
+        で，
+        free pane は削除，agent の居る pane は保持，どちらも `.failed` になっ
         た．
 - settle の上限が 1 箇所で 20 秒
   - [x] `rg -n 'SETTLE_TIMEOUT_MS|60000'
