@@ -34,6 +34,13 @@ let
         rm -f "$job.running"
       else
         status=$?
+        # A start that never registered an agent leaves a prepared session the next
+        # move would reject as a duplicate. Remove it only when the pane is free.
+        if pane_json=$(${timeout} 2s ${herdr} pane get "$pane" 2>/dev/null) && \
+          ${jq} -e '(.result.pane.agent // null) == null and ((.result.pane.agent_session.value // "") == "")' \
+          <<<"$pane_json" >/dev/null 2>&1; then
+          rm -f "$session" || true
+        fi
         printf '%s\n' "$output" > "$job.error"
         mv "$job.running" "$job.failed"
         ${herdr} notification show "Worktree handoff failed" \

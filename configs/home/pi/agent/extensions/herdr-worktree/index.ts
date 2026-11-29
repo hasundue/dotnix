@@ -376,7 +376,16 @@ export default function (pi: ExtensionAPI) {
             // Remove a copy the destination never opened, so a retry can proceed. Keep
             // it whenever an agent may hold the file, or the pane cannot be checked.
             if (pane && !pane.agent && !pane.agent_session?.value) {
-              await unlink(preparedSession).catch(() => undefined);
+              try {
+                await unlink(preparedSession);
+              } catch (unlinkError) {
+                const detail =
+                  unlinkError instanceof Error ? unlinkError.message : String(unlinkError);
+                const original = failure instanceof Error ? failure.message : String(failure);
+                failure = new Error(
+                  `${original} Could not remove the prepared session ${preparedSession}: ${detail}`,
+                );
+              }
             } else {
               const original = failure instanceof Error ? failure.message : String(failure);
               failure = new Error(
