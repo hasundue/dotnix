@@ -1,12 +1,9 @@
 ---
 name: vault
 description: >
-  Pi's entry point for ~/vault: decide whether a request is a fragment, a
-  durable note, or a recall, then follow ~/vault/AGENTS.md for the vault-wide
-  rules. Use when the user wants to jot something down or add a line to a
-  fragment that already exists, when they ask what is already in the vault, or
-  when they want a decision, research, or handoff written up. A fragment stays
-  a fragment; a note written for a cold reader is a durable note.
+  Pi's entry point for ~/vault: follow ~/vault/AGENTS.md and capture, recall,
+  or append notes there. Use when the user wants to jot something down, add a
+  line to an existing note, or ask what the vault already knows.
 ---
 
 # Vault
