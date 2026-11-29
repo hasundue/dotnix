@@ -29,9 +29,10 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   ProjectTrustStore,
@@ -47,6 +48,34 @@ export function canonicalizePath(path: string): string {
 
 function pathsEqual(a: string, b: string): boolean {
   return canonicalizePath(a) === canonicalizePath(b);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Match the path normalization ProjectTrustStore applies to its agent dir. */
+function resolveAgentDir(path: string): string {
+  if (path === "~") return homedir();
+  if (path.startsWith("~/")) return join(homedir(), path.slice(2));
+  if (path.startsWith("file://")) return fileURLToPath(path);
+  return resolve(path);
+}
+
+// ── Trust store ─────────────────────────────────────────────────────────────
+
+/** Explicit approval paths; Pi validates the same store through getEntry(). */
+function approvedRoots(trustPath: string): string[] {
+  if (!existsSync(trustPath)) return [];
+  const parsed: unknown = JSON.parse(readFileSync(trustPath, "utf-8").replace(/^\uFEFF/, ""));
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error(`Invalid trust store ${trustPath}: expected an object`);
+  }
+  const entries = Object.entries(parsed);
+  if (entries.some(([, value]) => value !== true && value !== false && value !== null)) {
+    throw new Error(`Invalid trust store ${trustPath}: decisions must be true, false, or null`);
+  }
+  return entries.filter(([, value]) => value === true).map(([root]) => canonicalizePath(root));
 }
 
 // ── Git identification ──────────────────────────────────────────────────────
@@ -84,7 +113,7 @@ function gitError(error: unknown): string {
       if (stderr) return oneLine(stderr);
     }
   }
-  return oneLine(error instanceof Error ? error.message : String(error));
+  return oneLine(errorMessage(error));
 }
 
 /** Describe the checkout containing `dir`, keeping the failure reason. */
@@ -92,7 +121,6 @@ export function inspectWorktree(dir: string): WorktreeInspection {
   try {
     const [inside, toplevel, gitDir, commonDir] = git(dir, [
       "rev-parse",
-      "--path-format=absolute",
       "--is-inside-work-tree",
       "--show-toplevel",
       "--absolute-git-dir",
@@ -105,7 +133,7 @@ export function inspectWorktree(dir: string): WorktreeInspection {
       info: {
         toplevel: canonicalizePath(toplevel),
         gitDir: canonicalizePath(gitDir),
-        commonDir: canonicalizePath(commonDir),
+        commonDir: canonicalizePath(resolve(dir, commonDir)),
       },
     };
   } catch (error) {
@@ -128,19 +156,6 @@ function isLinkedWorktree(info: WorktreeInfo): boolean {
   return info.gitDir !== info.commonDir;
 }
 
-/** Checkout roots listed in `dir`'s repository, excluding a bare entry. */
-function checkoutRoots(dir: string): string[] {
-  const output = git(dir, ["worktree", "list", "--porcelain", "-z"]);
-  const roots: string[] = [];
-  for (const record of output.split("\0\0")) {
-    const fields = record.split("\0");
-    const first = fields[0] ?? "";
-    if (!first.startsWith("worktree ") || fields.includes("bare")) continue;
-    roots.push(canonicalizePath(first.slice("worktree ".length)));
-  }
-  return roots;
-}
-
 // ── Decision ────────────────────────────────────────────────────────────────
 
 export type TrustDecision = "yes" | "undecided";
@@ -156,12 +171,13 @@ export interface TrustExplanation {
  * worktree with an explicit, applicable `true` on a different checkout root
  * of the same repository; everything else defers to Pi.
  */
-export function decideWorktreeTrust(cwd: string, store: ProjectTrustStore): TrustDecision {
-  return explainWorktreeTrust(cwd, store).decision;
+export function decideWorktreeTrust(cwd: string, agentDir: string): TrustDecision {
+  return explainWorktreeTrust(cwd, agentDir).decision;
 }
 
 /** The same decision with the reason that produced it. */
-export function explainWorktreeTrust(cwd: string, store: ProjectTrustStore): TrustExplanation {
+export function explainWorktreeTrust(cwd: string, agentDir: string): TrustExplanation {
+  const dir = resolveAgentDir(agentDir);
   const target = inspectWorktree(cwd);
   if ("error" in target) {
     return { decision: "undecided", reason: target.error };
@@ -172,9 +188,29 @@ export function explainWorktreeTrust(cwd: string, store: ProjectTrustStore): Tru
       reason: `${target.info.toplevel} is a checkout, not a linked worktree`,
     };
   }
+
+  const trustPath = join(dir, "trust.json");
+  let roots: string[];
+  try {
+    roots = approvedRoots(trustPath);
+  } catch (error) {
+    return {
+      decision: "undecided",
+      reason: `the trust store is unusable: ${errorMessage(error)}`,
+    };
+  }
+
   // Pi owns every saved decision that already governs the target — trust or
   // denial alike — including a decision inherited from an ancestor.
-  const saved = store.getEntry(cwd);
+  let saved: ReturnType<ProjectTrustStore["getEntry"]>;
+  try {
+    saved = new ProjectTrustStore(dir).getEntry(cwd);
+  } catch (error) {
+    return {
+      decision: "undecided",
+      reason: `the trust store is unusable: ${errorMessage(error)}`,
+    };
+  }
   if (saved) {
     return {
       decision: "undecided",
@@ -182,49 +218,61 @@ export function explainWorktreeTrust(cwd: string, store: ProjectTrustStore): Tru
     };
   }
 
-  let roots: string[];
-  try {
-    roots = checkoutRoots(cwd);
-  } catch (error) {
-    return {
-      decision: "undecided",
-      reason: `Git could not list worktrees for ${cwd}: ${gitError(error)}`,
-    };
-  }
-
   const skipped: string[] = [];
+  let trustedRoot: string | undefined;
   for (const root of roots) {
     if (pathsEqual(root, target.info.toplevel)) continue;
+    // The approval must belong to an existing checkout root of its own, not
+    // to a parent directory or a subdirectory where Pi once ran.
     if (!existsSync(root)) {
       skipped.push(`${root} (missing)`);
       continue;
     }
-    const entry = store.getEntry(root);
-    if (!entry) {
-      skipped.push(`${root} (not trusted)`);
+    const inspection = inspectWorktree(root);
+    if ("error" in inspection) {
+      skipped.push(`${root} (${inspection.error})`);
       continue;
     }
-    // getEntry() also finds ancestor decisions. Inheritance requires an
-    // explicit decision for this checkout root, not its parent or subdirectory.
-    if (!pathsEqual(entry.path, root)) {
-      skipped.push(`${root} (approval applies to ${entry.path})`);
+    if (!pathsEqual(root, inspection.info.toplevel)) {
+      skipped.push(`${root} (not a checkout root)`);
       continue;
     }
-    if (!entry.decision) {
-      skipped.push(`${root} (denied)`);
+    if (!pathsEqual(inspection.info.commonDir, target.info.commonDir)) {
+      skipped.push(`${root} (another repository)`);
       continue;
     }
+    trustedRoot = root;
+    break;
+  }
+  if (!trustedRoot) {
     return {
-      decision: "yes",
-      reason: `${root} is a trusted checkout of the same repository`,
+      decision: "undecided",
+      reason:
+        skipped.length > 0
+          ? `no trusted checkout shares ${target.info.commonDir}; skipped ${skipped.join(", ")}`
+          : `no trusted checkout shares ${target.info.commonDir}`,
+    };
+  }
+
+  // Git inspection can take time. Re-read the target so a denial saved while
+  // candidates were checked still wins over the inherited approval.
+  try {
+    const latest = new ProjectTrustStore(dir).getEntry(cwd);
+    if (latest) {
+      return {
+        decision: "undecided",
+        reason: `a saved ${latest.decision ? "approval" : "denial"} applies to ${cwd}`,
+      };
+    }
+  } catch (error) {
+    return {
+      decision: "undecided",
+      reason: `the trust store is unusable: ${errorMessage(error)}`,
     };
   }
   return {
-    decision: "undecided",
-    reason:
-      skipped.length > 0
-        ? `no trusted checkout shares ${target.info.commonDir}; skipped ${skipped.join(", ")}`
-        : `no trusted checkout shares ${target.info.commonDir}`,
+    decision: "yes",
+    reason: `${trustedRoot} is a trusted checkout of the same repository`,
   };
 }
 
@@ -250,16 +298,17 @@ function trace(cwd: string, storePath: string, explanation: TrustExplanation): v
 export default function (pi: ExtensionAPI) {
   pi.on("project_trust", async (event): Promise<ProjectTrustEventResult> => {
     const cwd = canonicalizePath(event.cwd);
-    const dir = agentDir();
-    const storePath = join(dir, "trust.json");
+    const dir = resolveAgentDir(agentDir());
     let explanation: TrustExplanation;
     try {
-      explanation = explainWorktreeTrust(cwd, new ProjectTrustStore(dir));
+      explanation = explainWorktreeTrust(cwd, dir);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      explanation = { decision: "undecided", reason: `the trust store is unusable: ${message}` };
+      explanation = {
+        decision: "undecided",
+        reason: `the trust store is unusable: ${errorMessage(error)}`,
+      };
     }
-    trace(cwd, storePath, explanation);
+    trace(cwd, join(dir, "trust.json"), explanation);
     // No `remember`: the answer applies to this process only, so Pi writes
     // nothing to the store.
     return { trusted: explanation.decision };
