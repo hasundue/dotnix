@@ -130,6 +130,10 @@
     };
 
     geoclue2.enable = true;
+    kanata.keyboards.default.devices = [
+      # X1 Carbon built-in keyboard.
+      "/dev/input/by-path/platform-i8042-serio-0-event-kbd"
+    ];
     upower.enable = true;
   };
 }
