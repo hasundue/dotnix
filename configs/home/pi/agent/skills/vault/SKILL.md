@@ -1,9 +1,9 @@
 ---
 name: vault
 description: >
-  Pi's entry point for ~/vault: follow ~/vault/AGENTS.md and capture, recall,
-  or append notes there. Use when the user wants to jot something down, add a
-  line to an existing note, or ask what the vault already knows.
+  Pi's entry point for ~/vault: follow ~/vault/AGENTS.md and write or read notes
+  there. Use when the user wants to jot something down, add a line to an existing
+  note, or ask what the vault already knows.
 ---
 
 # Vault
@@ -18,22 +18,17 @@ result. It adds no vault rules of its own.
 
 ## Modes
 
-Decide before acting.
+Decide before acting: read or write.
 
-- **fragment** -- capture an idea, a question, a name, a line of thought, or add
-  one line to a fragment that already exists. The reader is the author, days
-  later; being readable cold is not the standard, and adding structure to
-  compensate is a regression. A note Pi writes carries `author: pi`.
-- **capture** -- persist something durable from the conversation: a decision, a
-  discussion, a piece of research, a handoff. Write a new note, or append to
-  one Pi wrote.
+- **capture** -- persist something from the conversation. Whether it starts a
+  new note or continues an existing one, and whether it is a fragment or a
+  durable note, follows `~/vault/AGENTS.md`. A note Pi writes carries
+  `author: pi`.
 - **recall** -- read what is already there: find a note, answer from the vault,
   check whether a topic is covered. Do not answer from filenames alone.
 
-A request to add to a note is a fragment when the target is a fragment and a
-durable append when it is a durable note. When a hit is close but not the same
-thought, ask: "add to `X`, or start a new one?" That is the one question worth
-interrupting for.
+When a hit is close but not the same thought, ask: "add to `X`, or start a new
+note?" That is the one question worth interrupting for.
 
 ## Reporting
 
