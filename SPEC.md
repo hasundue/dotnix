@@ -18,6 +18,11 @@ fragment の capture が `ditty` と `vault` の両方の description に一致�
   `vault/SKILL.md` が受ける．trigger の重複を消すため．
 - `vault/SKILL.md` は Pi 固有の手順だけを持つ．すなわち mode 判定，`author: pi`
   の扱い，報告と verification，`AGENTS.md` への導線だけを残す．
+- Modes は `capture` と `recall` だけにする．新規・追記と note 種別は
+  `AGENTS.md` に委譲する．
+- description は trigger と `AGENTS.md` への導線だけにする．
+- 「書く前に読む」は明示しない．search first は `AGENTS.md` と
+  verification が所持する．
 - `~/vault/AGENTS.md` は vault 全体の約束だけを持ち，Pi 固有の話を書かない．権威
   を一つにするため．
 - `author: pi` の意味づけは「Pi が書いた」という抽象度で書く．`skill` という語は
@@ -47,41 +52,39 @@ fragment の capture が `ditty` と `vault` の両方の description に一致�
 
 - `ditty` が存在せず，fragment の capture と追記が `vault` の description と本文
   から読める
-  - [ ] `rg --files configs/home/pi/agent/skills | rg '/ditty/'` の結果が空
+  - [x] `rg --files configs/home/pi/agent/skills | rg '/ditty/'` の結果が空
         `rg` の出力は空
-  - [ ] `vault/SKILL.md` の description と本文に fragment の capture と追記が書
-        かれている
-        description の `jot something down` と本文の `**fragment**` に capture
-        と追記を確認
+  - [x] description と Modes が `capture` / `recall` だけ
+        `jot something down` と Modes を確認
 - `vault/SKILL.md` が Pi 固有の話だけを持ち，`AGENTS.md` が vault 全体の約束だけ
   を持つ
-  - [ ] `AGENTS.md` に `skill`，`keel`，`sail`，`SPEC.md`，task note の記述が無
+  - [x] `AGENTS.md` に `skill`，`keel`，`sail`，`SPEC.md`，task note の記述が無
         い
         `grep -nE '\bskill\b|keel|sail|SPEC\.md|task note'` の出力は空
-  - [ ] `vault/SKILL.md` に重複した検索・所有権・追記ルールが無く，`AGENTS.md`
+  - [x] `vault/SKILL.md` に重複した検索・所有権・追記ルールが無く，`AGENTS.md`
         への導線がある
         本文は mode 判定・報告・verification と `AGENTS.md` への参照のみ
 - note shape が `AGENTS.md` に一本化されている
-  - [ ] `vault/references/templates.md` が無く，`vault/SKILL.md` からの参照も無
+  - [x] `vault/references/templates.md` が無く，`vault/SKILL.md` からの参照も無
         い
         ファイルは削除済みで，`rg 'references/templates\.md'` の出力は空
-  - [ ] `AGENTS.md` に capture / research の見出しセット，dated
+  - [x] `AGENTS.md` に capture / research の見出しセット，dated
         append，`fragments/_archive/` がある
         `## Note shapes` と layout の `fragments/_archive/` を確認
 - 旧 task note がルートの `_archive` に集約されている
-  - [ ] `~/vault/development/` が無く，`~/vault/_archive/development/` に 48 件
+  - [x] `~/vault/development/` が無く，`~/vault/_archive/development/` に 48 件
         の Markdown と 6 件の同梱ファイルがある
         `development/` は削除，`_archive/development/` は Markdown 48 件と同梱 6
         件
-  - [ ] `obsidian unresolved` の件数が増えず，`research/` の 2 件の wikilink が
+  - [x] `obsidian unresolved` の件数が増えず，`research/` の 2 件の wikilink が
         移動先を指している
         移動前 2 件，移動後 1 件（旧 wikilink を修正して改善）；両方の backlinks
         が 1
-  - [ ] `research/dotnix/keel-sail-spec-gate.md` の `source:` と本文のパスが
+  - [x] `research/dotnix/keel-sail-spec-gate.md` の `source:` と本文のパスが
         `_archive/development/` を指している
         `source:` と 2026-11-02 の note へのパスを更新
 - repo 側の変更が format と build を通る
-  - [ ] `nix fmt` が成功し，`git diff --check` が空
+  - [x] `nix fmt` が成功し，`git diff --check` が空
         両方成功；`nix run .#home-build` も成功
 
 ## 停止条件
