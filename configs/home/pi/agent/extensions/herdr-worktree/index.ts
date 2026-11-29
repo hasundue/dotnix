@@ -7,11 +7,16 @@
 
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+  type ExtensionAPI,
+  type SessionHeader,
+  parseSessionEntries,
+  SessionManager,
+} from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 import {
@@ -31,6 +36,50 @@ import {
   type Placement,
   type Worktree,
 } from "./common.ts";
+
+/**
+ * Write the destination copy of a Pi session, keeping the source session ID so the
+ * provider's cache identity survives the move. Only the header changes: cwd points at
+ * the destination checkout, and parentSession at the source file.
+ */
+async function copySessionForHandoff(sourceFile: string, destinationCwd: string): Promise<string> {
+  const entries = parseSessionEntries(await readFile(sourceFile, "utf8"));
+  const header = entries.find((entry): entry is SessionHeader => entry.type === "session");
+  if (!header) throw new Error(`The Pi session file ${sourceFile} has no header.`);
+
+  const sessionDir = SessionManager.create(destinationCwd).getSessionDir();
+  const duplicate = (await readdir(sessionDir)).find((name) =>
+    name.endsWith(`_${header.id}.jsonl`),
+  );
+  if (duplicate) {
+    throw new Error(
+      `A session with ID ${header.id} already exists at ${join(sessionDir, duplicate)}; remove it before the move.`,
+    );
+  }
+
+  const prepared: SessionHeader = {
+    ...header,
+    cwd: destinationCwd,
+    parentSession: sourceFile,
+  };
+  const body = entries.filter((entry) => entry.type !== "session");
+  const line = (entry: unknown) => `${JSON.stringify(entry)}\n`;
+  const content = [line(prepared), ...body.map(line)].join("");
+
+  const destination = join(
+    sessionDir,
+    `${header.timestamp.replace(/[:.]/g, "-")}_${header.id}.jsonl`,
+  );
+  const tmpPath = `${destination}.tmp`;
+  try {
+    await writeFile(tmpPath, content);
+    await rename(tmpPath, destination);
+  } catch (error) {
+    await unlink(tmpPath).catch(() => undefined);
+    throw error;
+  }
+  return destination;
+}
 
 const moveSchema = Type.Object({
   branch: Type.Optional(
@@ -123,7 +172,7 @@ export default function (pi: ExtensionAPI) {
     name: MOVE_TOOL,
     label: "Move worktree",
     description:
-      "Move this Pi session between the main checkout and Git worktrees in Herdr. The calling turn ends and the forked session continues there.",
+      "Move this Pi session between the main checkout and Git worktrees in Herdr. The calling turn ends and the session continues in a copy there.",
     promptSnippet: "Create or switch to a Git worktree in Herdr, or return to main",
     promptGuidelines: ["Use herdr_worktree_move for worktree requests in Herdr."],
     parameters: moveSchema,
@@ -137,7 +186,7 @@ export default function (pi: ExtensionAPI) {
       try {
         const current = await herdr(["pane", "get", oldPaneId], signal);
         // Herdr drops a pane's session reference when another agent takes over the pane,
-        // so the running Pi session is the authority for the fork source. Refuse before
+        // so the running Pi session is the authority for the session source. Refuse before
         // creating a worktree when Herdr can no longer identify this pane.
         const sessionFile = ctx.sessionManager.getSessionFile();
         if (!current?.result?.pane?.agent_session) {
@@ -235,19 +284,12 @@ export default function (pi: ExtensionAPI) {
         const { workspaceId, worktree } = placed;
         let { tabId, rootPaneId } = placed;
         const checkout = worktreePath(worktree) ?? createdPath;
+        const destinationCwd = checkout ?? targetPath ?? repoRoot;
         const openingExistingWorkspace = opened?.result?.already_open === true;
         if (returningToMain || openingExistingWorkspace) {
           if (!workspaceId) throw new Error(`Herdr response has no workspace ID${leftover()}`);
           const createdTab = await herdr(
-            [
-              "tab",
-              "create",
-              "--workspace",
-              workspaceId,
-              "--cwd",
-              checkout ?? targetPath ?? repoRoot,
-              "--no-focus",
-            ],
+            ["tab", "create", "--workspace", workspaceId, "--cwd", destinationCwd, "--no-focus"],
             signal,
           );
           const tabPlacement = placement(createdTab);
@@ -284,15 +326,8 @@ export default function (pi: ExtensionAPI) {
         );
         const stateDir = join(homedir(), ".local/state/herdr/plugins", HANDOFF_PLUGIN);
         await mkdir(stateDir, { recursive: true });
-        const job = {
-          agent,
-          pane: rootPaneId,
-          session: sessionFile,
-          oldPane: oldPaneId,
-          extraArgs: handoffArgs(),
-        };
-        // The destination forks this session, so metadata must be on disk before the job
-        // becomes visible to the plugin action.
+        // The destination opens a copy of this session, so the metadata entry must be
+        // on disk before the copy is taken.
         const handoffId = randomUUID();
         pi.appendEntry(HANDOFF_METADATA_TYPE, {
           handoffId,
@@ -303,6 +338,19 @@ export default function (pi: ExtensionAPI) {
         const jobPath = join(stateDir, `handoff-${stamp}-${agent}.json`);
         const tmpPath = join(stateDir, `.handoff-${stamp}-${agent}.tmp`);
         try {
+          const preparedSession = await copySessionForHandoff(sessionFile, destinationCwd).catch(
+            (error) => {
+              const message = error instanceof Error ? error.message : String(error);
+              throw new Error(`${message}${leftover()}`);
+            },
+          );
+          const job = {
+            agent,
+            pane: rootPaneId,
+            session: preparedSession,
+            oldPane: oldPaneId,
+            extraArgs: handoffArgs(),
+          };
           await writeFile(tmpPath, JSON.stringify(job));
           await rename(tmpPath, jobPath);
           await herdr(
@@ -326,7 +374,7 @@ export default function (pi: ExtensionAPI) {
 
         const destination = worktreePath(worktree) ?? targetPath ?? "the worktree";
         const summary = returningToMain
-          ? `Prepared a new tab in the main checkout at ${destination}. The old Herdr workspace will be closed by the forked session.`
+          ? `Prepared a new tab in the main checkout at ${destination}. The old Herdr workspace will be closed by the copied session.`
           : `${action === "created" ? "Created" : "Opened"} worktree at ${destination}.`;
         return {
           content: [

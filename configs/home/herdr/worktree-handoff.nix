@@ -15,6 +15,8 @@ let
   # The tool writes one JSON file per handoff into this plugin's state dir.
   # The action consumes jobs in filename order and keeps each job as .running
   # until agent start succeeds. Failed jobs become .failed and are not replayed.
+  # Each job carries a prepared copy of the source session, which --session opens
+  # so the provider session identity survives the move.
   handoffScript = ''
     set -euo pipefail
 
@@ -28,7 +30,7 @@ let
       old_pane=$(${jq} -er '.oldPane' "$job.running")
       readarray -t extra < <(${jq} -r '.extraArgs // [] | .[]' "$job.running")
       if output=$(${herdr} agent start "$agent" --kind pi --pane "$pane" --timeout 120000 -- \
-        "''${extra[@]}" -a --fork "$session" 2>&1); then
+        "''${extra[@]}" -a --session "$session" 2>&1); then
         rm -f "$job.running"
       else
         status=$?
@@ -52,13 +54,13 @@ let
     name = "Worktree Handoff"
     version = "1.0.0"
     min_herdr_version = "0.9.0"
-    description = "Start forked Pi sessions queued by herdr_worktree_move"
+    description = "Open prepared Pi sessions queued by herdr_worktree_move"
     platforms = [ "linux", "macos" ]
 
     [[actions]]
     id = "handoff"
     title = "Worktree handoff"
-    description = "Start the forked Pi session queued by herdr_worktree_move"
+    description = "Open the prepared Pi session queued by herdr_worktree_move"
     command = [ "${bash}", "${pluginDir}/handoff.sh" ]
   '';
 in
