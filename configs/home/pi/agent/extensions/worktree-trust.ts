@@ -30,12 +30,11 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import {
   ProjectTrustStore,
+  getAgentDir,
   type ExtensionAPI,
   type ProjectTrustEventResult,
 } from "@earendil-works/pi-coding-agent";
@@ -54,14 +53,6 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Match the path normalization ProjectTrustStore applies to its agent dir. */
-function resolveAgentDir(path: string): string {
-  if (path === "~") return homedir();
-  if (path.startsWith("~/")) return join(homedir(), path.slice(2));
-  if (path.startsWith("file://")) return fileURLToPath(path);
-  return resolve(path);
-}
-
 // ── Trust store ─────────────────────────────────────────────────────────────
 
 /** Explicit approval paths; Pi validates the same store through getEntry(). */
@@ -72,9 +63,6 @@ function approvedRoots(trustPath: string): string[] {
     throw new Error(`Invalid trust store ${trustPath}: expected an object`);
   }
   const entries = Object.entries(parsed);
-  if (entries.some(([, value]) => value !== true && value !== false && value !== null)) {
-    throw new Error(`Invalid trust store ${trustPath}: decisions must be true, false, or null`);
-  }
   return entries.filter(([, value]) => value === true).map(([root]) => canonicalizePath(root));
 }
 
@@ -171,13 +159,13 @@ export interface TrustExplanation {
  * worktree with an explicit, applicable `true` on a different checkout root
  * of the same repository; everything else defers to Pi.
  */
-export function decideWorktreeTrust(cwd: string, agentDir: string): TrustDecision {
+export function decideWorktreeTrust(cwd: string, agentDir = getAgentDir()): TrustDecision {
   return explainWorktreeTrust(cwd, agentDir).decision;
 }
 
 /** The same decision with the reason that produced it. */
-export function explainWorktreeTrust(cwd: string, agentDir: string): TrustExplanation {
-  const dir = resolveAgentDir(agentDir);
+export function explainWorktreeTrust(cwd: string, agentDir = getAgentDir()): TrustExplanation {
+  const dir = resolve(agentDir);
   const target = inspectWorktree(cwd);
   if ("error" in target) {
     return { decision: "undecided", reason: target.error };
@@ -191,7 +179,17 @@ export function explainWorktreeTrust(cwd: string, agentDir: string): TrustExplan
 
   const trustPath = join(dir, "trust.json");
   let roots: string[];
+  let saved: ReturnType<ProjectTrustStore["getEntry"]>;
   try {
+    // Pi owns every saved decision that already governs the target — trust or
+    // denial alike — including a decision inherited from an ancestor.
+    saved = new ProjectTrustStore(dir).getEntry(cwd);
+    if (saved) {
+      return {
+        decision: "undecided",
+        reason: `a saved ${saved.decision ? "approval" : "denial"} applies to ${cwd}`,
+      };
+    }
     roots = approvedRoots(trustPath);
   } catch (error) {
     return {
@@ -200,26 +198,7 @@ export function explainWorktreeTrust(cwd: string, agentDir: string): TrustExplan
     };
   }
 
-  // Pi owns every saved decision that already governs the target — trust or
-  // denial alike — including a decision inherited from an ancestor.
-  let saved: ReturnType<ProjectTrustStore["getEntry"]>;
-  try {
-    saved = new ProjectTrustStore(dir).getEntry(cwd);
-  } catch (error) {
-    return {
-      decision: "undecided",
-      reason: `the trust store is unusable: ${errorMessage(error)}`,
-    };
-  }
-  if (saved) {
-    return {
-      decision: "undecided",
-      reason: `a saved ${saved.decision ? "approval" : "denial"} applies to ${cwd}`,
-    };
-  }
-
   const skipped: string[] = [];
-  let trustedRoot: string | undefined;
   for (const root of roots) {
     if (pathsEqual(root, target.info.toplevel)) continue;
     // The approval must belong to an existing checkout root of its own, not
@@ -241,46 +220,21 @@ export function explainWorktreeTrust(cwd: string, agentDir: string): TrustExplan
       skipped.push(`${root} (another repository)`);
       continue;
     }
-    trustedRoot = root;
-    break;
-  }
-  if (!trustedRoot) {
     return {
-      decision: "undecided",
-      reason:
-        skipped.length > 0
-          ? `no trusted checkout shares ${target.info.commonDir}; skipped ${skipped.join(", ")}`
-          : `no trusted checkout shares ${target.info.commonDir}`,
-    };
-  }
-
-  // Git inspection can take time. Re-read the target so a denial saved while
-  // candidates were checked still wins over the inherited approval.
-  try {
-    const latest = new ProjectTrustStore(dir).getEntry(cwd);
-    if (latest) {
-      return {
-        decision: "undecided",
-        reason: `a saved ${latest.decision ? "approval" : "denial"} applies to ${cwd}`,
-      };
-    }
-  } catch (error) {
-    return {
-      decision: "undecided",
-      reason: `the trust store is unusable: ${errorMessage(error)}`,
+      decision: "yes",
+      reason: `${root} is a trusted checkout of the same repository`,
     };
   }
   return {
-    decision: "yes",
-    reason: `${trustedRoot} is a trusted checkout of the same repository`,
+    decision: "undecided",
+    reason:
+      skipped.length > 0
+        ? `no trusted checkout shares ${target.info.commonDir}; skipped ${skipped.join(", ")}`
+        : `no trusted checkout shares ${target.info.commonDir}`,
   };
 }
 
 // ── Wiring ──────────────────────────────────────────────────────────────────
-
-function agentDir(): string {
-  return process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi", "agent");
-}
 
 function debugEnabled(): boolean {
   const value = process.env.PI_WORKTREE_TRUST_DEBUG?.trim();
@@ -298,7 +252,7 @@ function trace(cwd: string, storePath: string, explanation: TrustExplanation): v
 export default function (pi: ExtensionAPI) {
   pi.on("project_trust", async (event): Promise<ProjectTrustEventResult> => {
     const cwd = canonicalizePath(event.cwd);
-    const dir = resolveAgentDir(agentDir());
+    const dir = resolve(getAgentDir());
     let explanation: TrustExplanation;
     try {
       explanation = explainWorktreeTrust(cwd, dir);
