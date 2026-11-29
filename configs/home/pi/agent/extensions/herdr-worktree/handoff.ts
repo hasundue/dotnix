@@ -1,8 +1,9 @@
 /**
  * Herdr worktree handoff — loaded only in the copied destination via `-e`.
- * It reads handoff metadata from the copied session, focuses this pane at
- * session start when that pane still has focus, and waits for the source pane
- * to settle before steering this session and closing the source.
+ * It reads handoff metadata from the copied session and, on a successful
+ * handoff, waits for the source pane to settle before focusing this pane and
+ * closing the source. A focused source therefore does not become a background
+ * completion when its turn ends.
  */
 
 import { unlink } from "node:fs/promises";
@@ -27,10 +28,11 @@ import {
   sleep,
 } from "./common.ts";
 
-/** Upper bound for the source pane to finish its turn before the handoff continues. */
-const SETTLE_TIMEOUT_MS = 20000;
+/** Covers the handoff plugin's 120 s agent-start budget plus source settle time. */
+const SETTLE_TIMEOUT_MS = 130000;
 const SETTLE_POLL_MS = 500;
-const SETTLE_GRACE_MS = 2000;
+/** Let the asynchronous working report replace a stale idle before accepting it. */
+const SETTLE_IDLE_GRACE_MS = 3000;
 
 export default function (pi: ExtensionAPI) {
   if (process.env.HERDR_ENV !== "1") return;
@@ -88,21 +90,22 @@ export default function (pi: ExtensionAPI) {
   /** Wait until the source pane has finished its turn, bounded by SETTLE_TIMEOUT_MS. */
   async function waitForSourceSettled(sourcePaneId: string): Promise<boolean> {
     const deadline = Date.now() + SETTLE_TIMEOUT_MS;
-    let sawWorking = false;
-    let elapsed = 0;
+    let sawActive = false;
+    let idleSince: number | undefined;
     while (Date.now() < deadline) {
       const agent = await herdrQuiet(["agent", "get", sourcePaneId], 10000);
       const state = agent?.result?.agent?.agent_status;
       if (state === "working" || state === "blocked") {
-        sawWorking = true;
-      } else if (
-        (state === "idle" || state === "done" || state === "unknown") &&
-        (sawWorking || elapsed >= SETTLE_GRACE_MS)
-      ) {
-        return true;
+        sawActive = true;
+        idleSince = undefined;
+      } else if (state === "idle" || state === "done") {
+        if (sawActive) return true;
+        idleSince ??= Date.now();
+        if (Date.now() - idleSince >= SETTLE_IDLE_GRACE_MS) return true;
+      } else {
+        idleSince = undefined;
       }
       await sleep(SETTLE_POLL_MS);
-      elapsed += SETTLE_POLL_MS;
     }
     return false;
   }
@@ -144,8 +147,9 @@ export default function (pi: ExtensionAPI) {
 
   async function finishHandoff(sourcePaneId: string, ctx: ExtensionContext): Promise<void> {
     const report = (message: string) => ctx.ui.notify(message, "warning");
+    const settled = await waitForSourceSettled(sourcePaneId);
     await focusDestination(sourcePaneId, ctx);
-    if (!(await waitForSourceSettled(sourcePaneId))) {
+    if (!settled) {
       report(
         `Handoff from ${sourcePaneId} is unfinished: the old pane did not settle, so the destination was left idle and the source pane open.`,
       );
