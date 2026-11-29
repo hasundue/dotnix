@@ -9,12 +9,14 @@
  *
  * The name is written where every reader takes it from: Pi's `get_state`
  * (`sessionName`) and the `session_info` entry in the session file that a
- * session list and /resume title a session from. A rename made later beats it.
+ * session list and /resume title a session from. In Herdr, a compact tab name
+ * is written only while the current tab still has its default numeric label.
+ * A session rename made later beats the generated name.
  *
- * One background model call per session, on the prompt alone: the call never
- * enters the transcript and never delays the turn. A name the user set always
- * wins — `/name` before the first prompt, or a rename while the call is in
- * flight, both suppress the write.
+ * One background model call per session, on the prompt alone: the call returns
+ * both names, never enters the transcript, and never delays the turn. A name
+ * the user set always wins — `/name` before the first prompt, or a rename while
+ * the call is in flight, both suppress the writes.
  */
 
 import { readFileSync } from "node:fs";
@@ -28,6 +30,9 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
  */
 const MAX_LENGTH = 48;
 
+/** A Herdr tab is a narrow label; its compact name stays within the display width. */
+const MAX_TAB_LENGTH = 24;
+
 /** A request is a title, not a document; its head is what names the work. */
 const MAX_REQUEST_CHARS = 1_500;
 
@@ -35,6 +40,7 @@ const MAX_REQUEST_CHARS = 1_500;
 const MAX_WORKFLOW_CHARS = 240;
 
 const REQUEST_TIMEOUT_MS = 20_000;
+const HERDR_TIMEOUT_MS = 5_000;
 
 /**
  * Fixed, not configurable: the cheapest model that answered reliably at flash
@@ -45,12 +51,15 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const MODEL: readonly [provider: string, modelId: string] = ["opencode-go", "glm-5.3-flash"];
 
 const INSTRUCTIONS =
-  "Name the coding task the user asked for. Reply with the name only: " +
-  "3-6 words, sentence case, always in English whatever the prompt's language, " +
-  "no quotes, no markdown, no labels, no trailing punctuation. Name the " +
-  "concrete work, not the request ('Fix CJK font weight', not 'Ask about " +
-  "fonts'). A workflow, when given, is the procedure the session follows, not " +
-  "its subject: take the verb from it and the subject from the request.";
+  "Name the coding task the user asked for. Reply only with a JSON object " +
+  'having string fields "session" and "tab". Both values name the concrete ' +
+  "work, not the request ('Fix CJK font weight', not 'Ask about fonts'). " +
+  "Both values are sentence case, always in English whatever the prompt's " +
+  "language, with no markdown or trailing punctuation inside the strings. " +
+  `The session is 3-6 words and at most ${MAX_LENGTH} characters. ` +
+  `The tab is a shorter 2-3 word version, at most ${MAX_TAB_LENGTH} characters. ` +
+  "A workflow, when given, is the procedure the session follows, not its " +
+  "subject: take the verb from it and the subject from the request.";
 
 /**
  * `/skill:name args` reaches `before_agent_start` already expanded — the whole
@@ -194,25 +203,102 @@ export default function (pi: ExtensionAPI) {
         .filter((block) => block.type === "text")
         .map((block) => block.text)
         .join(" ");
-      const title = normalize(raw);
+      const names = parseNames(raw);
       // The user may have run `/name` while the request was in flight.
-      if (title !== null && !pi.getSessionName()) pi.setSessionName(title);
+      if (names === null || pi.getSessionName()) return;
+      pi.setSessionName(names.session);
+      await nameTab(names.tab, names.session);
     } catch {
       // A missing name is cosmetic; never fail or delay the turn over it.
     }
   }
 
+  /** Parse the two names, retaining the plain-title response as a fallback. */
+  function parseNames(raw: string): { session: string; tab: string } | null {
+    const text = raw.replace(/```(?:json)?\s*([\s\S]*?)```/gi, "$1").trim();
+    const object = text.match(/\{[\s\S]*\}/)?.[0];
+    if (object !== undefined) {
+      let value: unknown;
+      try {
+        value = JSON.parse(object);
+      } catch {
+        return null;
+      }
+      if (!isRecord(value)) return null;
+
+      const session =
+        typeof value.session === "string" ? normalize(value.session, MAX_LENGTH) : null;
+      if (session === null) return null;
+      const tab = typeof value.tab === "string" ? normalize(value.tab, MAX_LENGTH) : null;
+      return { session, tab: compactTab(tab ?? session) };
+    }
+    if (/^[\[{]/.test(text)) return null;
+
+    const sessionLine = text.match(/^\s*session\s*:\s*(.+)$/im)?.[1];
+    const tabLine = text.match(/^\s*tab\s*:\s*(.+)$/im)?.[1];
+    if (sessionLine !== undefined) {
+      const session = normalize(sessionLine, MAX_LENGTH);
+      if (session === null) return null;
+      const tab = tabLine === undefined ? null : normalize(tabLine, MAX_LENGTH);
+      return { session, tab: compactTab(tab ?? session) };
+    }
+
+    const session = normalize(text, MAX_LENGTH);
+    return session === null ? null : { session, tab: compactTab(session) };
+  }
+
+  function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  }
+
+  /** Keep a tab name to three whole words and the width Herdr can display. */
+  function compactTab(title: string): string {
+    let tab = "";
+    for (const word of title.split(/\s+/).slice(0, 3)) {
+      const next = tab === "" ? word : `${tab} ${word}`;
+      if (tab !== "" && [...next].length > MAX_TAB_LENGTH) break;
+      tab = next;
+    }
+    return clamp(tab, MAX_TAB_LENGTH);
+  }
+
+  /** Rename only an unnamed tab; a user or another session owns every other label. */
+  async function nameTab(label: string, session: string): Promise<void> {
+    const tabId = process.env.HERDR_TAB_ID;
+    if (process.env.HERDR_ENV !== "1" || !tabId) return;
+
+    try {
+      const current = await pi.exec("herdr", ["tab", "get", tabId], {
+        timeout: HERDR_TIMEOUT_MS,
+      });
+      if (current.code !== 0) return;
+
+      const response = JSON.parse(current.stdout) as {
+        result?: { tab?: { tab_id?: unknown; label?: unknown } };
+      };
+      const tab = response.result?.tab;
+      if (tab?.tab_id !== tabId || typeof tab.label !== "string" || !/^\d+$/.test(tab.label)) {
+        return;
+      }
+      if (pi.getSessionName() !== session) return;
+
+      await pi.exec("herdr", ["tab", "rename", tabId, label], { timeout: HERDR_TIMEOUT_MS });
+    } catch {
+      // Herdr is optional; a session name must not depend on its CLI or server.
+    }
+  }
+
   /** Strip the wrappers a model adds even when told not to. */
-  function normalize(raw: string): string | null {
+  function normalize(raw: string, max: number): string | null {
     let title = raw
       .replace(/```[\s\S]*?```/g, " ")
       .replace(/\s+/g, " ")
       .trim();
-    title = title.replace(/^(?:title|name)\s*:\s*/i, "");
+    title = title.replace(/^(?:title|name|session|tab)\s*:\s*/i, "");
     title = title.replace(/^["'“”‘’`]+|["'“”‘’`]+$/g, "").trim();
     title = title.replace(/[.,;:!?。、]+$/u, "").trim();
     if (title === "") return null;
-    return clamp(title, MAX_LENGTH);
+    return clamp(title, max);
   }
 
   function collapse(text: string): string {
