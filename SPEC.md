@@ -1,0 +1,88 @@
+---
+status: agreed
+session_lang: ja
+---
+
+# Herdr handoff を fork ではなくセッションコピーで行う
+
+## 問題
+
+`herdr_worktree_move` は移動先で `pi --fork <session>` を起動する．fork は Pi の
+セッション ID を新しく振るため，opencode-go では `x-opencode-session` が変わり，
+移動先の最初のリクエストが毎回プロンプト全体を再課金する（実測: 225174 tokens を
+`input`，`cacheRead` 0）．cwd の固定ではこの境界を越えられない．
+
+## 設計
+
+- 移動先は，移動元の entry をコピーしたセッションファイルを `pi --session <path>`
+  で開く．`--fork` は使わない．provider の cache identity を保つため．
+- コピーでは header だけを書き換える．`id` は移動元の値を維持し，`cwd` は移動先
+  のチェックアウト，`parentSession` は移動元のセッションファイルにする．`id` を
+  変えると cache が効かず，`parentSession` は既存 cleanup の照合に使うため．
+- コピーは `configs/home/pi/agent/extensions/herdr-worktree/index.ts` が，メタ
+  データ追記の後・job を積む前に作る．handoff metadata の entry を含んだ状態を写
+  す必要があるため．
+- コピー先は移動先 cwd の既定 session dir とし，`SessionManager.create(cwd)` の
+  `getSessionDir()` で求める．ファイル名は Pi と同じ
+  `<ISO timestamp>_<id>.jsonl`．`--session <path>` は親ディレクトリを session dir
+  として扱うので，今日の fork と同じく `--continue` で拾える．
+- 書き込みは同じディレクトリの tmp ファイルに書いて rename する．部分的なファイ
+  ルを Pi が開かないようにするため．
+- コピーに失敗した move は job を積まずにツールエラーを返す．worktree を作成済み
+  なら既存の `leftover()` 文言を添える．暗黙に `--fork` へ戻すと cache miss を隠
+  すため，フォールバックは持たない．
+- `configs/home/herdr/worktree-handoff.nix` は起動引数を
+  `--fork "$session"` から `--session "$session"` に変える．job の `session` は
+  用意済みファイルのパスになる．`--fork` 経路は残さない．
+- `configs/home/pi/agent/extensions/herdr-worktree/handoff.ts` の settle 待ちを 1
+  つのヘルパに集約し，上限は `SETTLE_TIMEOUT_MS = 20000` として 1 箇所で定義す
+  る．`finishHandoff` に直接埋まった 60000 は消す．実測の settle は 3.5〜4 秒で，
+  60 秒は異常時の打ち切りにしか働いていないため．
+- 移動先の steer は，移動元が settle してから送る．時間切れなら送らず
+  `ctx.ui.notify` で伝え，移動先は idle のまま残す．同じ `x-opencode-session` を
+  2 プロセスが同時に使う窓を作らないため．
+- cleanup（移動元ペインの close と移動元セッションファイルの unlink）は現行のまま．
+
+## 対象外
+
+- `--fork --session-id` による cache 回避
+- `before_provider_headers` での header 上書き
+- Pi 本体と Herdr 本体の変更
+- Teleport や pi-worktrunk など他の mover
+- activation（`home-switch` など）の実行
+
+## 停止条件
+
+- 移動先 cwd の既定 session dir を一意に決められない
+- 移動先に同じ ID のセッションがあり，コピーを置けない
+- 実機の deepseek move が cache hit にならない
+
+## 受け入れ条件
+
+- 移動先の最初のリクエストがプロンプトを cache から読む
+  - [ ] 使い捨て Pi ペインの小さな deepseek セッションを 1 回 move し，移動先
+        session の最初の assistant `usage` で `cacheRead` が正かつ `input` が 1000
+        未満
+- 移動先セッションが移動元と同じ Pi session ID を持ち，所在だけが違う
+  - [ ] move 後の 2 つの session ファイルの header を `jq` で比べ，`id` が一致
+        し，`cwd` が移動先，`parentSession` が移動元パス
+- 起動経路から `--fork` が消えている
+  - [ ] `rg -n -- '--fork' configs/home/herdr/worktree-handoff.nix` の出力が空
+- コピーに失敗した move は job を積まずに失敗する
+  - [ ] 移動先 session dir に同じ ID のファイルを置いて move し，ツールがエラー
+        を返し，`~/.local/state/herdr/plugins/local.worktree-handoff/` に新しい
+        job が作られない
+- settle の上限が 1 箇所で 20 秒
+  - [ ] `rg -n 'SETTLE_TIMEOUT_MS|60000'
+        configs/home/pi/agent/extensions/herdr-worktree/` が定義 1 件と参照のみで，
+        `60000` を含まない
+- 移動元が settle する前に steer が送られない
+  - [ ] `handoff.ts` の `session_start` で `sendMessage` が settle ヘルパの後ろに
+        あり，時間切れ経路が notify だけで終わる
+- main と worktree の往復が衝突なく完了する
+  - [ ] 使い捨てペインで main → worktree → main を実行し，両方向で移動先ペインの
+        `agent_session.value` が別パスになり，戻りで ID 衝突が起きない
+- 既存の quick check が通る
+  - [ ] `nix fmt` が差分を残さない
+  - [ ] `nix eval .#homeConfigurations."hasundue@x1carbon".config.home.file` が評
+        価できる
