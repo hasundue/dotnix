@@ -15,6 +15,7 @@
       mdroll
     ];
     stateVersion = stateVersion;
+    enableNixpkgsReleaseCheck = false;
     username = "hasundue";
   };
   imports = [

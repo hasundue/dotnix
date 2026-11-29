@@ -13,6 +13,7 @@ in
 {
   stylix = {
     enable = true;
+    enableReleaseChecks = false;
     base16Scheme = "${pkgs.base16-schemes}/share/themes/kanagawa.yaml";
     cursor = {
       name = "catppuccin-mocha-dark-cursors";
