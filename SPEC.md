@@ -42,6 +42,12 @@ session_lang: ja
   `ctx.ui.notify` で伝え，移動先は idle のまま残す．同じ `x-opencode-session` を
   2 プロセスが同時に使う窓を作らないため．
 - cleanup（移動元ペインの close と移動元セッションファイルの unlink）は現行のまま．
+- 受け入れ確認は，`HERDR_WORKTREE_DEV=1 pi --no-extensions -e
+  ~/.pi/agent/extensions/herdr-agent-state.ts -e
+  <worktree>/configs/home/pi/agent/extensions/herdr-worktree/index.ts` で起動した
+  使い捨てペインで行う．`~/.pi/agent/settings.json` の拡張はストアパスを指すため，
+  activation までは編集したファイルが走らない．実測値と検証手順は
+  `~/vault/research/pi-coding-agent/cache-miss-after-worktree-move.md` にある．
 
 ## 対象外
 
