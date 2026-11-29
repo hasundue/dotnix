@@ -31,6 +31,17 @@ in
   # included: both merely shell out to the binaries below.
   programs.pi-coding-agent = {
     enable = true;
+    keybindings = {
+      "$schema" = "https://pi.dev/schemas/keybindings.schema.json";
+      "tui.select.up" = [
+        "up"
+        "ctrl+p"
+      ];
+      "tui.select.down" = [
+        "down"
+        "ctrl+n"
+      ];
+    };
 
     # Keep settings.json writable: pi rewrites it (/model, changelog), so only
     # the declared keys are merged in.
@@ -136,7 +147,6 @@ in
     ".pi/agent/APPEND_SYSTEM.md".source = ./agent/APPEND_SYSTEM.md;
     ".pi/agent/models.json".source = ./agent/models.json;
     ".pi/agent/mcp.json".source = ./agent/mcp.json;
-    ".pi/agent/keybindings.json".source = ./agent/keybindings.json;
     ".pi/agent/prompts".source = ./agent/prompts;
     ".pi/agent/skills".source = ./agent/skills;
 
