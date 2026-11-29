@@ -337,8 +337,9 @@ export default function (pi: ExtensionAPI) {
         const stamp = Date.now();
         const jobPath = join(stateDir, `handoff-${stamp}-${agent}.json`);
         const tmpPath = join(stateDir, `.handoff-${stamp}-${agent}.tmp`);
+        let preparedSession: string | undefined;
         try {
-          const preparedSession = await copySessionForHandoff(sessionFile, destinationCwd).catch(
+          preparedSession = await copySessionForHandoff(sessionFile, destinationCwd).catch(
             (error) => {
               const message = error instanceof Error ? error.message : String(error);
               throw new Error(`${message}${leftover()}`);
@@ -368,6 +369,20 @@ export default function (pi: ExtensionAPI) {
           } finally {
             await unlink(jobPath).catch(() => undefined);
             await unlink(tmpPath).catch(() => undefined);
+          }
+          if (preparedSession) {
+            const destinationPane = await herdrQuiet(["pane", "get", rootPaneId], 10000);
+            const pane = destinationPane?.result?.pane;
+            // Remove a copy the destination never opened, so a retry can proceed. Keep
+            // it whenever an agent may hold the file, or the pane cannot be checked.
+            if (pane && !pane.agent && !pane.agent_session?.value) {
+              await unlink(preparedSession).catch(() => undefined);
+            } else {
+              const original = failure instanceof Error ? failure.message : String(failure);
+              failure = new Error(
+                `${original} The prepared session ${preparedSession} was left in place because pane ${rootPaneId} could not be shown to be free.`,
+              );
+            }
           }
           throw failure;
         }
