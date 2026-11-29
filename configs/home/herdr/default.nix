@@ -13,6 +13,10 @@
     mutableSettings = true;
     settings = {
       keys.prefix = "ctrl+space";
+      keys.previous_tab = "alt+left";
+      keys.next_tab = "alt+right";
+      keys.previous_workspace = "alt+up";
+      keys.next_workspace = "alt+down";
       theme.name = "kanagawa";
       # Send agent state notifications through the outer terminal.
       ui.toast.delivery = "terminal";
