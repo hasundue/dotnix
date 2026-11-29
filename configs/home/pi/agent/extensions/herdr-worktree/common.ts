@@ -154,15 +154,20 @@ export function textResult(text: string, isError = false) {
 
 /** Arguments for the Pi that receives the handoff, after `--` in the plugin action. */
 export function handoffArgs(): string[] {
-  const args = ["-e", join(EXTENSION_DIR, "handoff.ts")];
-  return IS_DEV_EXTENSION
-    ? [
-        "--no-extensions",
-        "-e",
-        join(homedir(), ".pi/agent/extensions/herdr-agent-state.ts"),
-        ...args,
-      ]
-    : args;
+  const handoff = ["-e", join(EXTENSION_DIR, "handoff.ts")];
+  if (!IS_DEV_EXTENSION) return handoff;
+  // Mirror the activated shape: the always-loaded entry point and the cwd-pinning
+  // extension stay loaded, and only the handoff handler is added for the destination.
+  return [
+    "--no-extensions",
+    "-e",
+    join(homedir(), ".pi/agent/extensions/herdr-agent-state.ts"),
+    "-e",
+    join(EXTENSION_DIR, "..", "cwd.ts"),
+    "-e",
+    join(EXTENSION_DIR, "index.ts"),
+    ...handoff,
+  ];
 }
 
 export function registerHerdrNotice(pi: ExtensionAPI): void {
@@ -173,7 +178,7 @@ export function registerHerdrNotice(pi: ExtensionAPI): void {
 
 export function createHerdr(pi: ExtensionAPI) {
   async function herdr(args: string[], signal?: AbortSignal, timeout = 180000): Promise<any> {
-    // `agent start` may wait 120 s for the forked agent to become ready.
+    // `agent start` may wait 120 s for the started agent to become ready.
     const result = await pi.exec("herdr", args, { signal, timeout });
     if (result.code !== 0) {
       throw new Error(result.stderr.trim() || `herdr ${args.join(" ")} failed`);

@@ -1,8 +1,8 @@
 /**
- * Herdr worktree handoff — loaded only in the forked destination via `-e`.
- * It reads handoff metadata from the forked session, focuses this pane at
- * session start when that pane still has focus, and closes the source pane
- * and session after the forked agent has settled.
+ * Herdr worktree handoff — loaded only in the copied destination via `-e`.
+ * It reads handoff metadata from the copied session, focuses this pane at
+ * session start when that pane still has focus, and waits for the source pane
+ * to settle before steering this session and closing the source.
  */
 
 import { unlink } from "node:fs/promises";
@@ -26,6 +26,11 @@ import {
   samePath,
   sleep,
 } from "./common.ts";
+
+/** Upper bound for the source pane to finish its turn before the handoff continues. */
+const SETTLE_TIMEOUT_MS = 20000;
+const SETTLE_POLL_MS = 500;
+const SETTLE_GRACE_MS = 2000;
 
 export default function (pi: ExtensionAPI) {
   if (process.env.HERDR_ENV !== "1") return;
@@ -77,18 +82,30 @@ export default function (pi: ExtensionAPI) {
     const { handoffId, sourcePaneId } = pending[0];
     pi.appendEntry(HANDOFF_DONE_TYPE, { handoffId });
     // Keep this non-blocking so Herdr's own session_start handlers can register the pane.
-    // Cleanup starts after the focus attempt settles.
-    void focusDestination(sourcePaneId, ctx).finally(() => void finishHandoff(sourcePaneId, ctx));
-    pi.sendMessage(
-      {
-        customType: HANDOFF_MESSAGE_TYPE,
-        content: HANDOFF_MESSAGE,
-        display: false,
-        details: {},
-      },
-      { triggerTurn: true, deliverAs: "steer" },
-    );
+    void finishHandoff(sourcePaneId, ctx);
   });
+
+  /** Wait until the source pane has finished its turn, bounded by SETTLE_TIMEOUT_MS. */
+  async function waitForSourceSettled(sourcePaneId: string): Promise<boolean> {
+    const deadline = Date.now() + SETTLE_TIMEOUT_MS;
+    let sawWorking = false;
+    let elapsed = 0;
+    while (Date.now() < deadline) {
+      const agent = await herdrQuiet(["agent", "get", sourcePaneId], 10000);
+      const state = agent?.result?.agent?.agent_status;
+      if (state === "working" || state === "blocked") {
+        sawWorking = true;
+      } else if (
+        (state === "idle" || state === "done" || state === "unknown") &&
+        (sawWorking || elapsed >= SETTLE_GRACE_MS)
+      ) {
+        return true;
+      }
+      await sleep(SETTLE_POLL_MS);
+      elapsed += SETTLE_POLL_MS;
+    }
+    return false;
+  }
 
   async function focusDestination(sourcePaneId: string, ctx: ExtensionContext): Promise<void> {
     const pane = process.env.HERDR_PANE_ID;
@@ -127,17 +144,33 @@ export default function (pi: ExtensionAPI) {
 
   async function finishHandoff(sourcePaneId: string, ctx: ExtensionContext): Promise<void> {
     const report = (message: string) => ctx.ui.notify(message, "warning");
+    await focusDestination(sourcePaneId, ctx);
+    if (!(await waitForSourceSettled(sourcePaneId))) {
+      report(
+        `Handoff from ${sourcePaneId} is unfinished: the old pane did not settle, so the destination was left idle and the source pane open.`,
+      );
+      return;
+    }
+    pi.sendMessage(
+      {
+        customType: HANDOFF_MESSAGE_TYPE,
+        content: HANDOFF_MESSAGE,
+        display: false,
+        details: {},
+      },
+      { triggerTurn: true, deliverAs: "steer" },
+    );
     const expectedSession = ctx.sessionManager.getHeader()?.parentSession;
     let verifiedSource: { session: string; workspaceId: string; workspace: any } | undefined;
     const verifySource = async (): Promise<string | undefined> => {
-      if (!expectedSession) return "the forked session has no parent session";
+      if (!expectedSession) return "the destination session has no parent session";
       const current = await herdrQuiet(["pane", "get", sourcePaneId], 10000);
       const session = current?.result?.pane?.agent_session?.value;
       if (typeof session !== "string" || session === "") {
         return `pane ${sourcePaneId} has no Herdr session reference`;
       }
       if (!samePath(session, expectedSession)) {
-        return `pane ${sourcePaneId} no longer runs the forked session`;
+        return `pane ${sourcePaneId} no longer runs the copied session`;
       }
       const workspaceId: string | undefined = current?.result?.pane?.workspace_id;
       if (!workspaceId) return `pane ${sourcePaneId} has no workspace ID`;
@@ -191,33 +224,6 @@ export default function (pi: ExtensionAPI) {
       oldWorktree.is_linked_worktree === true &&
       destinationWorktree.is_linked_worktree === false &&
       samePath(oldWorktree.repo_root, destinationWorktree.checkout_path);
-
-    const deadline = Date.now() + 60000;
-    let sawWorking = false;
-    let settled = false;
-    let elapsed = 0;
-    while (Date.now() < deadline) {
-      const agent = await herdrQuiet(["agent", "get", sourcePaneId], 10000);
-      const state = agent?.result?.agent?.agent_status;
-      if (state === "working" || state === "blocked") {
-        sawWorking = true;
-      } else if (
-        (state === "idle" || state === "done" || state === "unknown") &&
-        (sawWorking || elapsed >= 2000)
-      ) {
-        settled = true;
-        break;
-      }
-      await sleep(500);
-      elapsed += 500;
-    }
-
-    if (!settled) {
-      report(
-        `Handoff from ${sourcePaneId} is unfinished: the old pane did not settle and was left open.`,
-      );
-      return;
-    }
 
     const isMainCheckout =
       initialSource?.workspace?.result?.workspace?.worktree?.is_linked_worktree === false;
