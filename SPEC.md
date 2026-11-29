@@ -33,6 +33,9 @@ session_lang: ja
 - コピーに失敗した move は job を積まずにツールエラーを返す．worktree を作成済み
   なら既存の `leftover()` 文言を添える．暗黙に `--fork` へ戻すと cache miss を隠
   すため，フォールバックは持たない．
+- コピー後の job 書き込みや起動が失敗した場合，destination ペインに agent が無け
+  れば用意したコピーを削除する．agent が居る，またはペインを確認できない場合は
+  コピーを残し，その旨をエラーに含める．
 - `configs/home/herdr/worktree-handoff.nix` は起動引数を
   `--fork "$session"` から `--session "$session"` に変える．job の `session` は
   用意済みファイルのパスになる．`--fork` 経路は残さない．
@@ -92,6 +95,11 @@ session_lang: ja
         を返し，`~/.local/state/herdr/plugins/local.worktree-handoff/` に新しい
         job が作られない．`A session with ID 01a2254c-… already exists at …;
         remove it before the move.` を返し，state dir は 8 ファイルのまま．
+- コピー後に destination が起動しなかった move はコピーを残さない
+  - [x] `plugin action invoke` を失敗させた move で，ツールがエラーを返し，移動
+        先 session dir に該当 ID のファイルが無い．`simulated handoff action
+        failure` を返し，state dir は 10 ファイルのまま，session dir は空だっ
+        た．
 - settle の上限が 1 箇所で 20 秒
   - [x] `rg -n 'SETTLE_TIMEOUT_MS|60000'
         configs/home/pi/agent/extensions/herdr-worktree/` が定義 1 件と参照のみ
@@ -114,3 +122,13 @@ session_lang: ja
   - [x] `nix fmt` が差分を残さない．2 回目は `0 changed`．
   - [x] `nix eval .#homeConfigurations."hasundue@x1carbon".config.home.file` が
         評価できる．exit 0．
+
+## 追加確認
+
+- tool が新規作成する worktree への move で，新しい session dir にコピーが置か
+  れ，
+  destination の初回リクエストが `cacheRead=4992`, `input=129` で cache hit し
+  た．
+- `plugin action invoke` が起動成功後に失敗した場合，destination ペインに agent
+  が
+  居るためコピーは削除されず，destination はそのコピーで起動した．
