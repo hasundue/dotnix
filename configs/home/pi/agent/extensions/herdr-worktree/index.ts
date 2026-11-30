@@ -5,7 +5,6 @@
  * Herdr receive no Herdr-specific instructions.
  */
 
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -26,13 +25,16 @@ import {
   HANDOFF_PLUGIN,
   MOVE_TOOL,
   createHerdr,
+  customEntryData,
   handoffArgs,
   hookCompletionPath,
+  isHandoffMetadata,
   registerHerdrNotice,
   renderMoveResult,
   samePath,
   sleep,
   textResult,
+  type MoveDetails,
   type Placement,
   type Worktree,
 } from "./common.ts";
@@ -42,10 +44,27 @@ import {
  * provider's cache identity survives the move. Only the header changes: cwd points at
  * the destination checkout, and parentSession at the source file.
  */
-async function copySessionForHandoff(sourceFile: string, destinationCwd: string): Promise<string> {
+async function copySessionForHandoff(
+  sourceFile: string,
+  destinationCwd: string,
+  expectedToolCallId: string,
+): Promise<string> {
   const entries = parseSessionEntries(await readFile(sourceFile, "utf8"));
   const header = entries.find((entry): entry is SessionHeader => entry.type === "session");
   if (!header) throw new Error(`The Pi session file ${sourceFile} has no header.`);
+  const hasResult = entries.some(
+    (entry) =>
+      entry.type === "message" &&
+      entry.message.role === "toolResult" &&
+      entry.message.toolCallId === expectedToolCallId &&
+      entry.message.toolName === MOVE_TOOL &&
+      entry.message.isError !== true,
+  );
+  if (!hasResult) {
+    throw new Error(
+      `The Pi session file ${sourceFile} has no successful ${MOVE_TOOL} result for ${expectedToolCallId}.`,
+    );
+  }
 
   const sessionDir = SessionManager.create(destinationCwd).getSessionDir();
   const duplicate = (await readdir(sessionDir)).find((name) =>
@@ -167,6 +186,111 @@ export default function (pi: ExtensionAPI) {
       .slice(0, 20);
     return `${slug || "worktree"}-${Date.now().toString(36).slice(-5)}`;
   }
+
+  pi.on("turn_end", async (event, ctx) => {
+    const results = event.toolResults.filter(
+      (result) => result.toolName === MOVE_TOOL && !result.isError,
+    );
+    if (results.length === 0) return;
+    if (results.length > 1) {
+      ctx.ui.notify(
+        `Multiple successful ${MOVE_TOOL} results in one turn; no handoff was prepared.`,
+        "warning",
+      );
+      return;
+    }
+
+    const result = results[0];
+    const details = result.details as MoveDetails | undefined;
+    const destinationCwd = details?.destination;
+    const destinationPaneId = details?.rootPaneId;
+    const sourcePaneId = details?.oldPaneId;
+    const agent = details?.agent;
+    if (!destinationCwd || !destinationPaneId || !sourcePaneId || !agent) {
+      ctx.ui.notify(
+        `The ${MOVE_TOOL} result has no handoff details; no handoff was prepared.`,
+        "warning",
+      );
+      return;
+    }
+
+    const handoffId = result.toolCallId;
+    const alreadyHandled = customEntryData(
+      ctx.sessionManager.getBranch(),
+      HANDOFF_METADATA_TYPE,
+      isHandoffMetadata,
+    ).some((metadata) => metadata.handoffId === handoffId);
+    if (alreadyHandled) return;
+
+    const sessionFile = ctx.sessionManager.getSessionFile();
+    if (!sessionFile) {
+      ctx.ui.notify("This Pi session has no session file to hand off.", "warning");
+      return;
+    }
+
+    let metadataAppended = false;
+    let preparedSession: string | undefined;
+    let jobPath: string | undefined;
+    let tmpPath: string | undefined;
+    try {
+      const stateDir = join(homedir(), ".local/state/herdr/plugins", HANDOFF_PLUGIN);
+      await mkdir(stateDir, { recursive: true });
+      const stamp = Date.now();
+      jobPath = join(stateDir, `handoff-${stamp}-${agent}.json`);
+      tmpPath = join(stateDir, `.handoff-${stamp}-${agent}.tmp`);
+
+      pi.appendEntry(HANDOFF_METADATA_TYPE, {
+        handoffId,
+        sourcePaneId,
+        destinationPaneId,
+      });
+      metadataAppended = true;
+
+      preparedSession = await copySessionForHandoff(sessionFile, destinationCwd, result.toolCallId);
+      const job = {
+        agent,
+        pane: destinationPaneId,
+        session: preparedSession,
+        oldPane: sourcePaneId,
+        extraArgs: handoffArgs(),
+      };
+      await writeFile(tmpPath, JSON.stringify(job));
+      await rename(tmpPath, jobPath);
+      await herdr(
+        ["plugin", "action", "invoke", HANDOFF_ACTION, "--plugin", HANDOFF_PLUGIN],
+        ctx.signal,
+      );
+    } catch (error) {
+      let failure = error instanceof Error ? error.message : String(error);
+      if (metadataAppended) {
+        try {
+          pi.appendEntry(HANDOFF_DONE_TYPE, { handoffId });
+        } catch (doneError) {
+          const detail = doneError instanceof Error ? doneError.message : String(doneError);
+          failure = `${failure}; also failed to mark handoff done: ${detail}`;
+        }
+      }
+      if (jobPath) await unlink(jobPath).catch(() => undefined);
+      if (tmpPath) await unlink(tmpPath).catch(() => undefined);
+      if (preparedSession) {
+        const destinationPane = await herdrQuiet(["pane", "get", destinationPaneId], 10000);
+        const pane = destinationPane?.result?.pane;
+        // Remove a copy the destination never opened, so a retry can proceed. Keep it
+        // whenever an agent may hold the file, or the pane cannot be checked.
+        if (pane && !pane.agent && !pane.agent_session?.value) {
+          try {
+            await unlink(preparedSession);
+          } catch (unlinkError) {
+            const detail = unlinkError instanceof Error ? unlinkError.message : String(unlinkError);
+            failure = `${failure} Could not remove the prepared session ${preparedSession}: ${detail}`;
+          }
+        } else {
+          failure = `${failure} The prepared session ${preparedSession} was left in place because pane ${destinationPaneId} could not be shown to be free.`;
+        }
+      }
+      ctx.ui.notify(`Worktree handoff failed: ${failure}`, "warning");
+    }
+  });
 
   pi.registerTool({
     name: MOVE_TOOL,
@@ -324,79 +448,7 @@ export default function (pi: ExtensionAPI) {
         const agent = agentName(
           worktree?.branch ?? params.branch ?? (action === "created" ? "pi-worktree" : "existing"),
         );
-        const stateDir = join(homedir(), ".local/state/herdr/plugins", HANDOFF_PLUGIN);
-        await mkdir(stateDir, { recursive: true });
-        // The destination opens a copy of this session, so the metadata entry must be
-        // on disk before the copy is taken.
-        const handoffId = randomUUID();
-        pi.appendEntry(HANDOFF_METADATA_TYPE, {
-          handoffId,
-          sourcePaneId: oldPaneId,
-          destinationPaneId: rootPaneId,
-        });
-        const stamp = Date.now();
-        const jobPath = join(stateDir, `handoff-${stamp}-${agent}.json`);
-        const tmpPath = join(stateDir, `.handoff-${stamp}-${agent}.tmp`);
-        let preparedSession: string | undefined;
-        try {
-          preparedSession = await copySessionForHandoff(sessionFile, destinationCwd).catch(
-            (error) => {
-              const message = error instanceof Error ? error.message : String(error);
-              throw new Error(`${message}${leftover()}`);
-            },
-          );
-          const job = {
-            agent,
-            pane: rootPaneId,
-            session: preparedSession,
-            oldPane: oldPaneId,
-            extraArgs: handoffArgs(),
-          };
-          await writeFile(tmpPath, JSON.stringify(job));
-          await rename(tmpPath, jobPath);
-          await herdr(
-            ["plugin", "action", "invoke", HANDOFF_ACTION, "--plugin", HANDOFF_PLUGIN],
-            signal,
-          );
-        } catch (error) {
-          let failure: unknown = error;
-          try {
-            pi.appendEntry(HANDOFF_DONE_TYPE, { handoffId });
-          } catch (doneError) {
-            const original = error instanceof Error ? error.message : String(error);
-            const detail = doneError instanceof Error ? doneError.message : String(doneError);
-            failure = new Error(`${original}; also failed to mark handoff done: ${detail}`);
-          } finally {
-            await unlink(jobPath).catch(() => undefined);
-            await unlink(tmpPath).catch(() => undefined);
-          }
-          if (preparedSession) {
-            const destinationPane = await herdrQuiet(["pane", "get", rootPaneId], 10000);
-            const pane = destinationPane?.result?.pane;
-            // Remove a copy the destination never opened, so a retry can proceed. Keep
-            // it whenever an agent may hold the file, or the pane cannot be checked.
-            if (pane && !pane.agent && !pane.agent_session?.value) {
-              try {
-                await unlink(preparedSession);
-              } catch (unlinkError) {
-                const detail =
-                  unlinkError instanceof Error ? unlinkError.message : String(unlinkError);
-                const original = failure instanceof Error ? failure.message : String(failure);
-                failure = new Error(
-                  `${original} Could not remove the prepared session ${preparedSession}: ${detail}`,
-                );
-              }
-            } else {
-              const original = failure instanceof Error ? failure.message : String(failure);
-              failure = new Error(
-                `${original} The prepared session ${preparedSession} was left in place because pane ${rootPaneId} could not be shown to be free.`,
-              );
-            }
-          }
-          throw failure;
-        }
-
-        const destination = worktreePath(worktree) ?? targetPath ?? "the worktree";
+        const destination = destinationCwd;
         const summary = returningToMain
           ? `Prepared a new tab in the main checkout at ${destination}. The old Herdr workspace will be closed by the copied session.`
           : `${action === "created" ? "Created" : "Opened"} worktree at ${destination}.`;
@@ -404,7 +456,7 @@ export default function (pi: ExtensionAPI) {
           content: [
             {
               type: "text" as const,
-              text: `${summary} Queued the handoff to pane ${rootPaneId}.`,
+              text: `${summary} Prepared the handoff to pane ${rootPaneId}; it starts when this turn ends.`,
             },
           ],
           details: {
@@ -416,6 +468,7 @@ export default function (pi: ExtensionAPI) {
             destination,
             action,
             returningToMain,
+            agent,
           },
           terminate: true,
         };

@@ -6,7 +6,8 @@ status: agreed
 
 ## 問題
 
-`herdr_worktree_move` の移動先セッションでは，移動ツールの呼び出しに対応する結果が
+`herdr_worktree_move` の移動先セッションでは，移動ツールの呼び出しに対応する結果
+が
 なく，未完了のツール行として残る．移動先は元セッションのコピーなので，この欠落は
 表示だけでなく会話の整合性も壊す．
 
@@ -14,7 +15,8 @@ status: agreed
 
 - `execute()` は worktree/tab の準備と検証だけを行い，成功結果の `details` に
   handoff に必要な値（コピー先 cwd としての `destination`，`rootPaneId`，
-  `oldPaneId`，`agent`）を入れて返す．コピー，job 公開，plugin invoke は行わない．
+  `oldPaneId`，`agent`）を入れて返す．コピー，job 公開，plugin invoke は行わな
+  い．
   ツール結果が永続化される前にコピーすると，結果のない会話を移動先に渡すため．
 - `pi.on("turn_end")` は `event.toolResults` から成功した
   `herdr_worktree_move` result を探し，その `details` で handoff を実行する．
@@ -105,7 +107,8 @@ status: agreed
 
 ## 停止条件
 
-- `turn_end` 時点で移動ツールの結果が永続化されていないことが確認された場合は実装
+- `turn_end` 時点で移動ツールの結果が永続化されていないことが確認された場合は実
+  装
   を止め，イベント順序を再調査する．
 - コピー前の検証で成功 result が見つからない場合は handoff を実行せず，原因を
   調査する．
