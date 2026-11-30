@@ -252,11 +252,9 @@
             uv2nix
             ;
         };
-        pi-gpui = pkgs.callPackage ./packages/pi-gpui.nix { };
         mdroll = pkgs.callPackage ./packages/mdroll.nix {
           mdrollSrc = inputs.mdroll;
         };
-        kero = pkgs.callPackage ./packages/kero.nix { };
         pre-commit-config = self.devShells.${pkgs.system}.default.configFile;
       });
       homeConfigurations =

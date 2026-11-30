@@ -6,12 +6,10 @@
     ./fcitx5.nix
     ./firefox.nix
     ./ghostty.nix
-    ./kero.nix
     ./kitty.nix
     ./mako
     ./mozc.nix
     ./niri
-    ./pi-gpui.nix
     ./portal-login.nix
     ./slack.nix
     ./spotify.nix
