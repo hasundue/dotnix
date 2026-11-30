@@ -69,10 +69,11 @@ status: agreed
     - 成功 `turn_end` 後のコピーで，assistant の tool call と tool result の ID
       が一致する．
     - 9 tests pass．
-  - [ ] Herdr で実際に `herdr_worktree_move` を実行し，移動先 pane の
+  - [x] Herdr で実際に `herdr_worktree_move` を実行し，移動先 pane の
         `agent_session.value` を読む．
     - 移動先 JSONL 内の `herdr_worktree_move` に未対応の tool call がない．
-    - 未実施: このセッションを移動するため，ユーザーの実行待ち．
+    - worktree → worktree の実行で，destination pane `w1W:p1` の copy に
+      `chatcmpl-tool-be5f7bd0ac0d8f0e` の成功 result が 1 対 1 で存在した．
 - ソースではツール結果が永続化されるまで metadata，コピー，job が公開されない．
   - [x] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
     - `execute()` 成功直後のソース JSONL に metadata がなく，コピーも job も
@@ -80,11 +81,13 @@ status: agreed
     - 成功 `turn_end` 後にだけ metadata，コピー，job が 1 つずつ存在する．
     - 9 tests pass．
 - 移動元のツール行は成功色になり，結果文は job 公開前の状態を正しく表す．
-  - [ ] 実際の移動でソースの `herdr_worktree_move` 行が成功背景になることを確認
+  - [x] 実際の移動でソースの `herdr_worktree_move` 行が成功背景になることを確認
         する．
     - 折りたたみ表示に `Queued` が残らず，expanded 表示でも `Prepared` と表示
       される．
-    - 未実施: 実移動の確認待ち．
+    - source capture `source-capture/008.ansi` の tool 行は background
+      `48;2;45;53;41` で，`Queued` を含まなかった．expanded は renderer test で
+      `Prepared` を確認した．
   - [x] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
     - expanded renderer の文言が `Prepared` を含み，`Queued` を含まない．
     - 9 tests pass．
@@ -110,9 +113,11 @@ status: agreed
       る．
     - 9 tests pass．
 - 既存の移動，focus，source cleanup の動作を維持する．
-  - [ ] 作業用 worktree への移動と `main` への戻りを順に実行する．
+  - [x] 作業用 worktree への移動と `main` への戻りを順に実行する．
     - 移動先で会話が継続し，ソース pane が閉じ，二重に handoff されない．
-    - 未実施: 実移動の確認待ち．
+    - worktree → worktree と worktree → main を別セッションで実行し，どちらも
+      source pane/workspace が閉じ，destination agent は done，metadata は 1 つ
+      だった．main return 後は main workspace の元の tab `wT:t13` を残した．
   - [x] `nix fmt`
     - formatted 0 files (0 changed)．
 
