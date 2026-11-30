@@ -92,10 +92,11 @@ export function customEntryData<T>(
   return customEntryValues(entries, customType).filter(guard);
 }
 
-type MoveDetails = {
+export type MoveDetails = {
   destination?: string;
   rootPaneId?: string;
   oldPaneId?: string;
+  agent?: string;
 };
 
 export const renderMoveResult: NonNullable<ToolRenderers["renderResult"]> = (
@@ -118,7 +119,7 @@ export const renderMoveResult: NonNullable<ToolRenderers["renderResult"]> = (
   const destination = details?.destination ?? "the worktree";
   const pane = details?.rootPaneId ?? "unknown";
   const from = details?.oldPaneId ?? "unknown";
-  const sentence = `Queued move to ${destination} in pane ${pane} from ${from}.`;
+  const sentence = `Prepared move to ${destination} in pane ${pane} from ${from}.`;
   return new Text(`\n${theme.fg("muted", sentence)}`, 0, 0);
 };
 
