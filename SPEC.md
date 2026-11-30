@@ -65,45 +65,56 @@ status: agreed
 
 - 移動先のセッションコピーに，移動ツールの `toolCallId` と一致する成功
   `toolResult` が存在する．
-  - [ ] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
+  - [x] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
     - 成功 `turn_end` 後のコピーで，assistant の tool call と tool result の ID
       が一致する．
+    - 9 tests pass．
   - [ ] Herdr で実際に `herdr_worktree_move` を実行し，移動先 pane の
         `agent_session.value` を読む．
     - 移動先 JSONL 内の `herdr_worktree_move` に未対応の tool call がない．
+    - 未実施: このセッションを移動するため，ユーザーの実行待ち．
 - ソースではツール結果が永続化されるまで metadata，コピー，job が公開されない．
-  - [ ] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
+  - [x] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
     - `execute()` 成功直後のソース JSONL に metadata がなく，コピーも job も
       存在しない．
     - 成功 `turn_end` 後にだけ metadata，コピー，job が 1 つずつ存在する．
+    - 9 tests pass．
 - 移動元のツール行は成功色になり，結果文は job 公開前の状態を正しく表す．
   - [ ] 実際の移動でソースの `herdr_worktree_move` 行が成功背景になることを確認
         する．
     - 折りたたみ表示に `Queued` が残らず，expanded 表示でも `Prepared` と表示
       される．
-  - [ ] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
+    - 未実施: 実移動の確認待ち．
+  - [x] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
     - expanded renderer の文言が `Prepared` を含み，`Queued` を含まない．
+    - 9 tests pass．
 - error result，成功していない move result，重複した `turn_end` では handoff が
   二重に始まらない．
-  - [ ] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
+  - [x] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
     - error result では metadata，コピー，job が作成されない．
     - 同じ成功 result で `turn_end` を 2 回発火しても，metadata，コピー，job は
       1 つずつである．
+    - 9 tests pass．
 - 同一 `turn_end` に成功した move result が複数ある場合は handoff しない．
-  - [ ] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
+  - [x] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
     - warning が出て，metadata，コピー，job が作成されない．
+    - 9 tests pass．
 - コピー前に成功 result を確認できない場合は handoff を中止する．
-  - [ ] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
+  - [x] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
     - ソース JSONL から result を消して `turn_end` を発火すると，warning と
       `HANDOFF_DONE` が残り，コピーと job は作成されない．
+    - 9 tests pass．
 - `turn_end` 後の失敗はソースに残り，再試行を妨げる状態を残さない．
-  - [ ] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
+  - [x] `node --test --experimental-strip-types tests/pi-herdr-worktree-handoff.test.ts`
     - warning，`HANDOFF_DONE`，job/tmp の削除，空き pane のコピー削除を確認す
       る．
+    - 9 tests pass．
 - 既存の移動，focus，source cleanup の動作を維持する．
   - [ ] 作業用 worktree への移動と `main` への戻りを順に実行する．
     - 移動先で会話が継続し，ソース pane が閉じ，二重に handoff されない．
-  - [ ] `nix fmt`
+    - 未実施: 実移動の確認待ち．
+  - [x] `nix fmt`
+    - formatted 0 files (0 changed)．
 
 ## 停止条件
 
