@@ -10,13 +10,10 @@ in
     enableDefaultPackages = true;
     enableGhostscriptFonts = false;
 
+    # Stylix installs its sans/serif/monospace/emoji packages, so only fonts
+    # outside those roles belong here.
     packages = with pkgs; [
       ibm-plex-sans
-
-      # Variable-width Japanese UI, including stylix sans/serif and Zed UI
-      noto-fonts-cjk-sans
-
-      plemoljp-nf
 
       # Symbol font retained for fallback use
       iosevka
