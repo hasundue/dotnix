@@ -47,5 +47,4 @@ back -- the ask itself may be broken.
 
 Before handing control back, state the agreement: each condition, how it will
 be verified, and what remains undecided. Keep it in the conversation unless the
-agreement has to outlive it; a written note is the fallback, and project
-convention decides its form.
+agreement has to outlive it; a written note is the fallback.

@@ -1,7 +1,7 @@
 # Validation
 
-These commands leave the running system and user profile unchanged. Activation
-is separate; the user runs it.
+The build commands here leave the running system and user profile unchanged.
+Activation is separate; the user runs it.
 
 ## Build
 

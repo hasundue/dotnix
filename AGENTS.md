@@ -20,11 +20,11 @@ checkout unless asked.
 
 Make code changes in a linked worktree, not in the primary checkout at
 `~/dotnix`. Do not create a branch in place there with `git switch -c` or
-`git checkout -b`; create the worktree with Worktrunk. Name new worktrees after
-the task.
+`git checkout -b`; create a linked worktree from `main` and name it after the
+task.
 
-Move the session into the worktree with `herdr_worktree_move` and work there;
-do not edit worktree files by absolute path from the primary checkout.
+Work in that worktree. If the session can move there, move it; do not edit
+worktree files by absolute path from the primary checkout.
 
 When the current directory is already a worktree such as `~/dotnix.<branch>`,
 keep working there and do not nest another one.
@@ -112,8 +112,8 @@ pinned tree answers exactly for the revision being built.
 
 ## Build and Apply
 
-For validation, read [docs/validation.md](docs/validation.md). These commands
-leave the running system and user profile unchanged.
+For validation, read [docs/validation.md](docs/validation.md). Build-only
+validation leaves the running system and user profile unchanged.
 
 Activation commands (`home-switch`, `nixos-test`, `nixos-switch`, and
 `nixos-boot`) are normally run by the user. The agent does not run them unless
