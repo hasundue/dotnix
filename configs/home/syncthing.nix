@@ -35,6 +35,42 @@
             };
           };
         };
+        # The definitions UI rewrites these Markdown files in place, so they are
+        # kept as regular files and synced instead of linked from the store: the
+        # UI refuses to write through a read-only store symlink. Both folders
+        # stay on the two workstations that share the sessions above.
+        "~/.pi/agent/agents" = {
+          id = "pi-agent-definitions";
+          label = "Pi agent definitions";
+          type = "sendreceive";
+          devices = [
+            "x1carbon"
+            "higame"
+          ];
+          versioning = {
+            type = "simple";
+            params = {
+              keep = "5";
+              cleanoutDays = "30";
+            };
+          };
+        };
+        "~/.pi/agent/coordinators" = {
+          id = "pi-coordinators";
+          label = "Pi coordinator definitions";
+          type = "sendreceive";
+          devices = [
+            "x1carbon"
+            "higame"
+          ];
+          versioning = {
+            type = "simple";
+            params = {
+              keep = "5";
+              cleanoutDays = "30";
+            };
+          };
+        };
         "~/vault" = {
           id = "vault";
           label = "Obsidian Vault";
