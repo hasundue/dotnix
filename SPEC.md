@@ -6,19 +6,28 @@ status: draft
 
 ## この文書について
 
-- 対象は dotnix のセッション運用（pi，Herdman，keel / sail，リポジトリ規範）．
-- **Herdsman はまだ dotnix に入っていない**．この spec は導入後の運用と，その前提を
+- 対象は dotnix のセッション運用（pi，Herdsman，keel / sail，リポジトリ規範）．
+- **Herdsman はまだ dotnix に入っていない**．本 SPEC.md は導入後の運用と，その前提を
   成立させるための規範の整理を決める．
-- この spec は現行の keel / sail（spec 成果物と status 規約を持つ版）で書いた
+- 本 SPEC.md は，現行の keel / sail（SPEC.md という成果物と status 規約を持つ版）で書いた
   **最後の SPEC.md** であり，マージ前に履歴から除く．
 - 承認は `status` を `draft` から `agreed` に変えることによる（現行 keel の規約）．
   実装は `agreed` になってから始める．
+
+用語は次で固定する．
+
+| 語 | 意味 |
+|---|---|
+| 合意（agreement） | 何を満たせば完了か．条件と検証方法の一覧．文書であるとは限らない |
+| SPEC.md | 現行 keel が書く成果物のファイル名．本タスクで廃止する |
+| メモ（note） | 合意が会話を超えて残る必要があるときだけ書く自由記述 |
+| 本 SPEC.md | この文書自身 |
 
 ## 背景
 
 ### Herdsman とは
 
-pi の拡張で，ロールと assignment で作業を分配する．この spec に関係する範囲だけ
+pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md に関係する範囲だけ
 書く（実装は pi-herdsman リポジトリ側にあり，dotnix には無い）．
 
 | 用語 | 意味 |
@@ -31,7 +40,7 @@ pi の拡張で，ロールと assignment で作業を分配する．この spec
 | assignment | Manager が発行する branch 単位の仕事．`text`（不変，≤1 MiB）と要求証拠を持ち，worktree の退役まで残る |
 | worktree group | primary workspace と，その linked worktree の workspace 群 |
 
-この spec の判断を拘束する Herdsman の性質:
+本 SPEC.md の判断を拘束する Herdsman の性質:
 
 - `delegate_work` は **Manager 専用**で，呼び出し時に権威を再検証する．1 回の呼び出し
   が branch・linked worktree・managed Lead を同時に作る．
@@ -57,7 +66,7 @@ pi の拡張で，ロールと assignment で作業を分配する．この spec
 - `keel` は作業前の gate（interview）で合意を作り，大きな作業では SPEC.md に
   書き出す．`status`（`draft` / `agreed` / `blocked`），blocker セクション，
   言語別テンプレートを持つ．
-- `sail` はその合意を実行する規律で，spec を読むこと，条件を書き換えないこと，
+- `sail` はその合意を実行する規律で，SPEC.md を読むこと，条件を書き換えないこと，
   premise が崩れたら gate に戻すことを定める．
 - 検証と Git の規範は `.agents/skills/`（プロジェクトスキル。pi が discovery する）
   にあり，3 つとも `disable-model-invocation: true` で手動起動専用になっている．
@@ -66,9 +75,9 @@ pi の拡張で，ロールと assignment で作業を分配する．この spec
 
 ### 現在のブランチ状態
 
-- このブランチには spec の追加・削除・再追加のコミットと，
-  `pi: add pi-web-access`（本 spec とは独立した変更）が入っている．
-- spec 関連のコミットはマージ時の再編成で落とし，main には載せない．
+- このブランチには SPEC.md の追加・削除・再追加のコミットと，
+  `pi: add pi-web-access`（本 SPEC.md とは独立した変更）が入っている．
+- SPEC.md を扱うコミットはマージ時の再編成で落とし，main には載せない．
 
 ## 問題
 
@@ -78,7 +87,7 @@ pi の拡張で，ロールと assignment で作業を分配する．この spec
 - Manager は移動できず，既存セッションの adoption も無い．したがって
   「議論したセッションをそのまま作業に持ち込む」現在の流れは Manager では実現
   できない．
-- keel の spec 成果物は，合意の永続化という役割を Herdsman の assignment
+- keel が書く SPEC.md は，合意の永続化という役割を Herdsman の assignment
   （`text` と要求証拠）と commit body に譲れる．残るのは status 規約，
   blocker セクション，テンプレートの維持であり，内容に対して過剰な儀式になって
   いる．
@@ -260,8 +269,8 @@ Details are in `docs/validation.md`. Activation is separate; the user runs it.
 - skiff の無効化と reviewer への移行（Herdsman 配備後に行う．`disable-model-invocation`
   で既定の自動選択から外し，`/skill:skiff` は残す）
 - Herdsman 配備そのものと，配備後の実挙動確認（overlay の `@` 展開，charter への
-  注入）．この spec は静的検証までを行う
-- 本タスク以降の SPEC.md 運用（本 spec が最後）
+  注入）．本 SPEC.md の範囲は静的検証までとする
+- 本タスク以降の SPEC.md 運用（本 SPEC.md が最後）
 
 ## 受け入れ条件
 
