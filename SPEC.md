@@ -1,5 +1,5 @@
 ---
-status: draft
+status: agreed
 ---
 
 # Herdsman 前提のワークフロー統合
