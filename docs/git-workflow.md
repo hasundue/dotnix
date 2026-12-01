@@ -20,8 +20,10 @@ changed:
 
 ## Merging
 
-These steps govern a merge performed from this repository's primary checkout.
-When another authority integrates the branch, follow its procedure instead.
+Merge from the primary checkout, not from the worktree being removed. An
+ordinary Lead moves there with `herdr_worktree_move` (`branch: "main"`). A
+Manager does not move; `integrate_branch` operates on the verified primary
+branch from the Manager session.
 
 Before merging, inspect the branch and propose a plan to the user. The plan
 names the `main`-commit grouping, the scope and body of each commit, and the
@@ -36,29 +38,26 @@ Do not push the reorganized branch to `origin`, and do not run `git push` or
 `git pull` on the working branch afterward. Then run the approved validation on
 the branch tip and merge.
 
-Before the merge, return to the primary `main` checkout: call
-`herdr_worktree_move` with `branch: "main"` and continue after the handoff. If
-the session cannot move there, stop and use the integration procedure of the
-authority that owns the branch. Do not merge from the worktree being removed.
+Before integrating, the source worktree must be clean and the branch must point
+at the validated tip. Do not include uncommitted changes, and do not squash
+unless the approved plan says so.
 
-Run the merge with Worktrunk from `main`, naming the source branch
-(`wt merge --branch <branch>`), so the local branch tip is what gets merged and
-the source worktree can be removed without displacing the session.
+Integrate the accepted branch into `main`:
 
-Worktrunk's `wt merge` removes the source worktree and its local branch by
-default (`merge.remove` and `remove.delete-branch`); `--no-remove` keeps both.
-It does not touch the source remote branch, so the archive survives the merge.
+- Ordinary Lead: run `wt merge --branch <branch>`. Worktrunk removes the source
+  worktree and local branch by default (`merge.remove` and
+  `remove.delete-branch`); `--no-remove` keeps both. dotnix sets
+  `merge.commit = false` and `merge.squash = false` in
+  `configs/home/worktrunk/default.nix`, so it neither commits uncommitted
+  changes nor squashes.
+- Manager: call `integrate_branch` with the accepted full commit SHA. It
+  fast-forwards or, with explicit authorization, creates a clean divergent
+  merge commit. It removes the assigned checkout and retires the assignment,
+  but leaves the Git branch.
 
-dotnix sets `merge.commit = false` and `merge.squash = false` in
-`configs/home/worktrunk/default.nix`. So `wt merge` neither commits uncommitted
-changes nor squashes: it merges the branch's commits as they stand. The outcome
-commits are the ones the reorganization above produced, so keep the source
-worktree clean before merging.
-
-After a successful merge, the source worktree and local branch are removed, but
-the source remote branch remains as a checkpoint archive. Rebased commits are
-never pushed, so the archive is not the merged result. Start new work from
-`main`. Pruning archived remote branches is defined in
+Both leave the source remote branch untouched; keep it as a checkpoint archive.
+Rebased commits are never pushed, so the archive is not the merged result.
+Start new work from `main`. Pruning archived remote branches is defined in
 `.github/workflows/archive-cleanup.yml`.
 
 Deleting a source branch that was not merged is a separate destructive action;
