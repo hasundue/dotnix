@@ -93,9 +93,8 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
   いる．
 - 検証と Git の規範は `.agents/skills/` にあるが，バンドル agent と managed Lead は
   `--no-skills` で起動するため，委譲した作業では規範が届かない．
-- sail の規則は Herdsman のチャーターと agent 定義にほぼ重複する．条件を書き換え
-  ないことだけが独自で，premise 失敗時に全体を止める指示は Herdsman の
-  「独立して安全な作業は続ける」と衝突する．
+- sail の規則は Herdsman のチャーターと agent 定義に重複する．premise 失敗時に
+  全体を止める指示は Herdsman の「独立して安全な作業は続ける」と衝突する．
 
 ## 設計
 
@@ -164,8 +163,6 @@ Before handing control back, state the agreement: each condition, how it will
 be verified, and what remains undecided. Keep it in the conversation unless the
 agreement has to outlive it; a written note is the fallback, and project
 convention decides its form.
-
-An unmet condition stays unmet; do not reword it to pass.
 ```
 
 ### sail の廃止
@@ -174,15 +171,14 @@ An unmet condition stays unmet; do not reword it to pass.
 `references/written-spec.md` と `references/spec-changes.md` も残さない．charter
 への共有フラグメント注入や coordinator overlay は行わない．
 
-理由: 規則のほとんどが Herdsman のチャーターと agent 定義に重複する（下表）．
-独自なのは「条件を書き換えない」だけで，それは keel の Gate output に 1 行として
-移す．premise 失敗時に全体を止める指示は Herdsman の
-「independent work continues」と衝突するため，むしろ有害．
+理由: すべての規則が Herdsman のチャーターと agent 定義に重複するか，置くと浮く
+ほど自明である（下表）．premise 失敗時に全体を止める指示は Herdsman の
+「independent work continues」と衝突するため，むしろ有害．置き換え先を新設しない．
 
 | sail の規則 | 受け手 |
 |---|---|
 | 合意の同定 | assignment の `text` と要求証拠（B），同じセッションの会話（A） |
-| 条件を書き換えない | keel の Gate output（本 spec で追加） |
+| 条件を書き換えない | 規則として書かない（自明であり，書くと浮く） |
 | premise 失敗の差し戻し | Lead charter の「specific blocker を報告し，完了と主張しない」と keel の「scope changes は合意を先に動かす」 |
 | 証拠は観測値 | Lead charter の「returned evidence から検証する」「incomplete verification を明示する」と，validator / implementer の報告契約 |
 
@@ -259,14 +255,12 @@ Details are in `docs/validation.md`. Activation is separate; the user runs it.
   - [ ] `grep -n "spec-authoring\|templates/" configs/home/pi/agent/skills/keel/SKILL.md` が何も返さない
 - 新しい置き場所が存在する
   - [ ] `test -f docs/validation.md && test -f docs/git-workflow.md`
-- keel が Gate output と条件の規則を持つ
-  - [ ] `grep -q "An unmet condition stays unmet" configs/home/pi/agent/skills/keel/SKILL.md`
 - フォーマット
   - [ ] `nix fmt` が差分を残さない
 
 ## 停止条件
 
-- sail の廃止で失う規則が実際にあり，keel か Herdsman のチャーターで代替できない
-  と判明した時点で止める
+- sail の廃止で失う規則が実際にあり，Herdsman のチャーターと agent 定義で
+  代替できないと判明した時点で止める
 - 検証に `noSkills` の変更か activation が必要になった時点で止める
 - `nix run .#home-build` が失敗し，原因がこの変更にある場合は止める
