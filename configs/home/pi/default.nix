@@ -144,6 +144,8 @@ in
     ".pi/agent/mcp.json".source = ./agent/mcp.json;
     ".pi/agent/prompts".source = ./agent/prompts;
     ".pi/agent/skills".source = ./agent/skills;
+    ".pi/agent/agents".source = ./agent/agents;
+    ".pi/agent/coordinators".source = ./agent/coordinators;
 
     # auth.json is created as a regular mutable file by home.activation.piAuth:
     # Pi's lock must be writable, and other providers' credentials may change.
