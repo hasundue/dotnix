@@ -7,9 +7,8 @@ status: agreed
 ## この文書について
 
 - 対象は dotnix のセッション運用（pi，Herdsman，keel / sail，リポジトリ規範）．
-- **Herdsman はまだ dotnix に入っていない**．本 SPEC.md は導入後の運用と，その前
-  提を
-  成立させるための規範の整理を決める．
+- **Herdsman を dotnix に追加する**．本 SPEC.md はその配備と，導入後の運用を成
+  立させるための規範の整理を決める．
 - 本 SPEC.md は，現行の keel / sail（SPEC.md という成果物と status 規約を持つ
   版）で書いた
   **最後の SPEC.md** であり，マージ前に履歴から除く．
@@ -239,6 +238,7 @@ Details are in `docs/validation.md`. Activation is separate; the user runs it.
 | `.agents/skills/nix-build/`                                      | 削除                                                                           |
 | `.agents/skills/nix-activation/`                                 | 削除                                                                           |
 | `.agents/skills/git-workflow/`                                   | 削除                                                                           |
+| `configs/home/pi/default.nix`                                    | `programs.pi-coding-agent.settings.packages` に `npm:pi-herdsman` を追加       |
 | `configs/home/pi/agent/skills/keel/SKILL.md`                     | `## Spec` 節を Gate output に置換                                              |
 | `configs/home/pi/agent/skills/keel/references/spec-authoring.md` | 削除                                                                           |
 | `configs/home/pi/agent/skills/keel/references/templates/`        | 削除                                                                           |
@@ -258,8 +258,8 @@ Details are in `docs/validation.md`. Activation is separate; the user runs it.
 - skiff の無効化と reviewer への移行（Herdsman 配備後に行
   う．`disable-model-invocation`
   で既定の自動選択から外し，`/skill:skiff` は残す）
-- Herdsman 配備そのものと，配備後の実挙動確認．本 SPEC.md の範囲は静的検証まで
-  とする
+- Herdsman 配備後の実挙動確認．配備は本 SPEC.md に含み，範囲は静的検証までと
+  する
 - 本タスク以降の SPEC.md 運用（本 SPEC.md が最後）
 
 ## 受け入れ条件
@@ -267,6 +267,8 @@ Details are in `docs/validation.md`. Activation is separate; the user runs it.
 - Home Manager の構成が壊れていない
   - [ ] `nix run .#home-build`
     - ビルドが成功し，`result-home` が生成される
+- Herdsman が Pi のパッケージとして設定されている
+  - [ ] `grep -n '"npm:pi-herdsman"' configs/home/pi/default.nix` が 1 行返す
 - 規範が意図した場所にだけ存在する
   - [ ] `test ! -e .agents/skills/nix-build && test ! -e .agents/skills/nix-activation && test ! -e .agents/skills/git-workflow`
   - [ ] `grep -nE "SPEC\.md|\.agents/skills/(nix-|git-workflow)" AGENTS.md` が何
