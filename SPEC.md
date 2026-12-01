@@ -104,6 +104,8 @@ status: draft
 - グローバルの `configs/home/pi/agent/AGENTS.md` への検証規則の追加
 - バンドル agent の `noSkills` 変更
 - `/skill:` の手動入口を残すための skill stub
+- skiff の無効化と reviewer への移行（Herdsman を配備した後に行う．`disable-model-invocation`
+  で既定の自動選択から外し，`/skill:skiff` は残す）
 - 本タスク以降の SPEC.md 運用（本 spec が最後）
 
 ## 受け入れ条件
