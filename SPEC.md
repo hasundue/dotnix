@@ -158,10 +158,10 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
 ```markdown
 ## Gate output
 
-Before handing control back, state the agreement: each condition, how it will be
-verified, and what remains undecided. A small task states it in the
-conversation. There is no spec file; write a note only when the agreement has to
-outlive the conversation.
+Before handing control back, state the agreement: each condition, how it will
+be verified, and what remains undecided. Keep it in the conversation unless the
+agreement has to outlive it; a written note is the fallback, and project
+convention decides its form.
 ```
 
 ### sail の変更
