@@ -137,17 +137,19 @@ in
 
   # Store-backed links are read-only: edit the repository and activate to change
   # any of these files. settings.json and auth.json stay writable (see above).
-  home.file = {
-    ".pi/agent/AGENTS.md".source = ./agent/AGENTS.md;
-    ".pi/agent/APPEND_SYSTEM.md".source = ./agent/APPEND_SYSTEM.md;
-    ".pi/agent/models.json".source = ./agent/models.json;
-    ".pi/agent/mcp.json".source = ./agent/mcp.json;
-    ".pi/agent/prompts".source = ./agent/prompts;
-    ".pi/agent/skills".source = ./agent/skills;
+  #
+  # Every entry under ./agent becomes ".pi/agent/<name>", so a new file or
+  # directory there needs no change in this file. extensions is excluded: it is
+  # wired through programs.pi-coding-agent.settings.extensions instead.
+  home.file = lib.mapAttrs' (
+    name: _:
+    lib.nameValuePair ".pi/agent/${name}" {
+      source = ./agent + "/${name}";
+    }
+  ) (builtins.removeAttrs (builtins.readDir ./agent) [ "extensions" ]);
 
-    # auth.json is created as a regular mutable file by home.activation.piAuth:
-    # Pi's lock must be writable, and other providers' credentials may change.
-  };
+  # auth.json is created as a regular mutable file by home.activation.piAuth:
+  # Pi's lock must be writable, and other providers' credentials may change.
 
   # Pi resolves its own docs paths from getPackageDir(), which honours
   # PI_PACKAGE_DIR for Nix/Guix. The joined root also carries the coding-agent
