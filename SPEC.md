@@ -18,8 +18,9 @@ status: draft
   `/takeover` を削除）．Lead の自己 assignment もできない（`delegate_work` は
   Manager 専用で，呼び出し時に権威を再検証する）．
 - keel は spec 成果物と status 規約を持ち，sail はそれを前提にした実行規律を持つ．
-  どちらも Herdsman の charter や agent 定義と重複し，blocker セクションと解除
-  手続きという維持のための儀式を生んでいる．
+  合意の永続化は Herdsman の assignment（`text` と要求証拠）と commit body が
+  担えるため，spec という別の永続化形式は重複になる．加えて status 規約と
+  blocker セクションが維持のための儀式を生んでいる．
 - 検証と Git の規範は `.agents/skills/` に置かれているが，Herdsman のバンドル
   agent と managed Lead は `--no-skills` で起動するため，Pattern B では届かない．
 
@@ -55,9 +56,10 @@ status: draft
 
 ### 記録
 
-- SPEC.md とその status 規約を廃止する．価値は条件と検証方法という内容にあり，
-  形式の維持が目的化していたため．Pattern B では assignment の text と要求証拠が，
-  恒久記録は commit body が担う．
+- SPEC.md とその status 規約を廃止する．合意の永続化先が Herdsman 側にあるため
+  （Pattern B は assignment の `text` と要求証拠，恒久記録は commit body）．
+  Pattern A は会話と commit body で足りる．形式（status，blocker セクション，
+  テンプレート）が内容に対して過剰で維持の儀式を生んでいたことも重なる．
 - メモは必要になったときだけ作る．本 spec は現行 keel / sail による最後の成果物
   であり，マージ前に履歴から除く．
 - 長い作業で条件がコンテキストから落ちる場合は，そのときメモを書く．
