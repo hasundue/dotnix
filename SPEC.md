@@ -67,7 +67,7 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
   書き出す．`status`（`draft` / `agreed` / `blocked`），blocker セクション，
   言語別テンプレートを持つ．
 - `sail` はその合意を実行する規律で，SPEC.md を読むこと，条件を書き換えないこと，
-  premise が崩れたら gate に戻すことを定める．
+  premise が崩れたら gate に戻すこと，証拠は観測値であることを定める．
 - 検証と Git の規範は `.agents/skills/`（プロジェクトスキル。pi が discovery する）
   にあり，3 つとも `disable-model-invocation: true` で手動起動専用になっている．
 - `AGENTS.md` は 2 つある．リポジトリ直下のものと，`~/.pi/agent/AGENTS.md` に
@@ -93,6 +93,9 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
   いる．
 - 検証と Git の規範は `.agents/skills/` にあるが，バンドル agent と managed Lead は
   `--no-skills` で起動するため，委譲した作業では規範が届かない．
+- sail の規則は Herdsman のチャーターと agent 定義にほぼ重複する．条件を書き換え
+  ないことだけが独自で，premise 失敗時に全体を止める指示は Herdsman の
+  「独立して安全な作業は続ける」と衝突する．
 
 ## 設計
 
@@ -141,7 +144,6 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
 | 規則（activation はユーザー実行，未検証で成功と言わない） | リポジトリ `AGENTS.md` | 全ロールに常時 |
 | minimum 表（下記 4 行） | リポジトリ `AGENTS.md` | 全ロールに常時 |
 | 手順（ビルドアプリの挙動，hook 回復，merge の再編成） | `docs/validation.md`，`docs/git-workflow.md` | `AGENTS.md` から参照し，`read` で必要なとき読む |
-| 合意の実行規律 | coordinator の charter（下記） | 対象ロールに常時 |
 
 - 検証規則をグローバルの `configs/home/pi/agent/AGENTS.md` に置かない．バンドル
   agent は `inheritGlobalContext: false` で受け取らないため．
@@ -162,56 +164,31 @@ Before handing control back, state the agreement: each condition, how it will
 be verified, and what remains undecided. Keep it in the conversation unless the
 agreement has to outlive it; a written note is the fallback, and project
 convention decides its form.
+
+An unmet condition stays unmet; do not reword it to pass.
 ```
 
-### sail の変更
+### sail の廃止
 
-`configs/home/pi/agent/skills/sail/` を削除し，同じ内容を coordinator の charter に
-常時注入する共有フラグメントにする（毎ターン効く規律なので charter が適所）．
-`references/written-spec.md` と `references/spec-changes.md` は削除する．
+`sail` は置き換えなしで廃止する．`configs/home/pi/agent/skills/sail/` を削除し，
+`references/written-spec.md` と `references/spec-changes.md` も残さない．charter
+への共有フラグメント注入や coordinator overlay は行わない．
 
-`configs/home/pi/agent/coordinators/shared/agreement.md` の本文:
+理由: 規則のほとんどが Herdsman のチャーターと agent 定義に重複する（下表）．
+独自なのは「条件を書き換えない」だけで，それは keel の Gate output に 1 行として
+移す．premise 失敗時に全体を止める指示は Herdsman の
+「independent work continues」と衝突するため，むしろ有害．
 
-```markdown
-## Agreement
+| sail の規則 | 受け手 |
+|---|---|
+| 合意の同定 | assignment の `text` と要求証拠（B），同じセッションの会話（A） |
+| 条件を書き換えない | keel の Gate output（本 spec で追加） |
+| premise 失敗の差し戻し | Lead charter の「specific blocker を報告し，完了と主張しない」と keel の「scope changes は合意を先に動かす」 |
+| 証拠は観測値 | Lead charter の「returned evidence から検証する」「incomplete verification を明示する」と，validator / implementer の報告契約 |
 
-The agreement is the assignment text and its attached evidence, the written
-note that recorded it, or the conversation that produced this session. If none
-is present or verifiable, stop and ask. Your direct owner is the human, or the
-Manager when this session was assigned.
-
-Work through its conditions using each condition's verification method. An
-unmet condition stays unmet; do not reword it to pass. Silence on a local
-detail is not permission to change the agreed outcome.
-
-If a premise fails, stop, report which premise failed to your direct owner,
-and return to the gate instead of editing the agreement.
-
-Evidence is the observed value that decides a condition, not a restatement of
-it. Report what changed, what passed with evidence, and what is unmet; add
-nothing the agreement already says.
-```
-
-### overlay の形
-
-`configs/home/pi/agent/coordinators/leads/flexible-lead.md`:
-
-```markdown
----
-name: flexible-lead
-bodyMode: append
----
-
-@../shared/agreement.md
-```
-
-`configs/home/pi/agent/coordinators/leads/managed-lead.md` も同じ（`name` だけ
-`managed-lead`）．`@` は定義ファイル基準で本文に展開される（pi-herdsman の
-body file reference）．
-
-`shared/` は `coordinators/` の直下に置く．Herdsman は `coordinators/leads/` と
-`coordinators/managers/` 配下の `.md` をすべて定義として読むため，そこには置けない
-（`chief.md` だけは root 直下の 1 ファイルを見る）．
+要求証拠の管理は Manager の役割である（`delegate_work` の `files` が要求証拠に
+なり，`retain` で追加でき，受理と統合の前提として検査される）．Lead の義務は
+正直な報告であり，それはチャーターが毎ターン注入する．
 
 ### AGENTS.md に足す文面
 
@@ -252,24 +229,21 @@ Details are in `docs/validation.md`. Activation is separate; the user runs it.
 | `configs/home/pi/agent/skills/keel/SKILL.md` | `## Spec` 節を Gate output に置換 |
 | `configs/home/pi/agent/skills/keel/references/spec-authoring.md` | 削除 |
 | `configs/home/pi/agent/skills/keel/references/templates/` | 削除 |
-| `configs/home/pi/agent/skills/sail/` | 削除 |
-| `configs/home/pi/agent/coordinators/shared/agreement.md` | 新規（上の本文） |
-| `configs/home/pi/agent/coordinators/leads/flexible-lead.md` | 新規（上の overlay） |
-| `configs/home/pi/agent/coordinators/leads/managed-lead.md` | 新規（上の overlay） |
-| `configs/home/pi/default.nix` | `home.file` に `".pi/agent/coordinators".source = ./agent/coordinators;` を追加 |
+| `configs/home/pi/agent/skills/sail/` | 削除（置き換えなし） |
 
 ## 対象外
 
 - Herdsman 本体へのパッチ（assignment への既存セッション adoption，`/takeover` の
   復活，Manager の workspace 移動，Lead の自己 assignment）
-- `manager` の overlay（`agents` と read 系ツール）．gate は A 側で回すため不要
+- coordinator overlay を使うこと（`manager` の `agents` と read 系ツールを含む）．
+  gate は A 側で回すため不要であり，sail の受け皿にもしない
 - グローバルの `configs/home/pi/agent/AGENTS.md` への検証規則の追加
 - バンドル agent の `noSkills` 変更
 - `/skill:` の手動入口を残すための skill stub
 - skiff の無効化と reviewer への移行（Herdsman 配備後に行う．`disable-model-invocation`
   で既定の自動選択から外し，`/skill:skiff` は残す）
-- Herdsman 配備そのものと，配備後の実挙動確認（overlay の `@` 展開，charter への
-  注入）．本 SPEC.md の範囲は静的検証までとする
+- Herdsman 配備そのものと，配備後の実挙動確認．本 SPEC.md の範囲は静的検証まで
+  とする
 - 本タスク以降の SPEC.md 運用（本 SPEC.md が最後）
 
 ## 受け入れ条件
@@ -285,21 +259,14 @@ Details are in `docs/validation.md`. Activation is separate; the user runs it.
   - [ ] `grep -n "spec-authoring\|templates/" configs/home/pi/agent/skills/keel/SKILL.md` が何も返さない
 - 新しい置き場所が存在する
   - [ ] `test -f docs/validation.md && test -f docs/git-workflow.md`
-  - [ ] `test -f configs/home/pi/agent/coordinators/shared/agreement.md`
-- overlay が共有フラグメントを参照している
-  - [ ] `grep -qx "@../shared/agreement.md" configs/home/pi/agent/coordinators/leads/flexible-lead.md`
-  - [ ] `grep -qx "@../shared/agreement.md" configs/home/pi/agent/coordinators/leads/managed-lead.md`
-- coordinator が配備される
-  - [ ] `nix eval --raw '.#homeConfigurations."hasundue@x1carbon".config.home.file.".pi/agent/coordinators".source'`
-    - ストアパスが返り，その配下に `leads/flexible-lead.md`，`leads/managed-lead.md`，
-      `shared/agreement.md` がある
+- keel が Gate output と条件の規則を持つ
+  - [ ] `grep -q "An unmet condition stays unmet" configs/home/pi/agent/skills/keel/SKILL.md`
 - フォーマット
   - [ ] `nix fmt` が差分を残さない
 
 ## 停止条件
 
-- Herdsman が overlay 本文の `@` 参照を展開しない，または `flexible-lead` /
-  `managed-lead` に overlay を置けないと判明した時点で止める（実配備前なので，
-  判明したら設計を見直す）
+- sail の廃止で失う規則が実際にあり，keel か Herdsman のチャーターで代替できない
+  と判明した時点で止める
 - 検証に `noSkills` の変更か activation が必要になった時点で止める
 - `nix run .#home-build` が失敗し，原因がこの変更にある場合は止める
