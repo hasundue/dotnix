@@ -68,9 +68,12 @@ in
       extensions = [
         ./agent/extensions
       ];
-      # Web search and content extraction; Herdsman's bundled researcher asks
-      # for the same package, so a delegated session uses one toolchain.
-      packages = [ "npm:pi-web-access" ];
+      # Herdsman provides delegation; its bundled researcher asks for
+      # pi-web-access, so a delegated session uses one toolchain.
+      packages = [
+        "npm:pi-herdsman"
+        "npm:pi-web-access"
+      ];
     };
 
     extraPackages = [
