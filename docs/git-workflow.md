@@ -21,9 +21,8 @@ changed:
 ## Merging
 
 Merge from the primary checkout, not from the worktree being removed. An
-ordinary Lead moves there with `herdr_worktree_move` (`branch: "main"`). A
-Manager does not move; `integrate_branch` operates on the verified primary
-branch from the Manager session.
+ordinary Lead moves there with `herdr_worktree_move` (`branch: "main"`). Keep
+a Manager in the primary checkout; it does not move.
 
 Before merging, inspect the branch and propose a plan to the user. The plan
 names the `main`-commit grouping, the scope and body of each commit, and the
