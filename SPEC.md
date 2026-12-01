@@ -7,21 +7,24 @@ status: agreed
 ## この文書について
 
 - 対象は dotnix のセッション運用（pi，Herdsman，keel / sail，リポジトリ規範）．
-- **Herdsman はまだ dotnix に入っていない**．本 SPEC.md は導入後の運用と，その前提を
+- **Herdsman はまだ dotnix に入っていない**．本 SPEC.md は導入後の運用と，その前
+  提を
   成立させるための規範の整理を決める．
-- 本 SPEC.md は，現行の keel / sail（SPEC.md という成果物と status 規約を持つ版）で書いた
+- 本 SPEC.md は，現行の keel / sail（SPEC.md という成果物と status 規約を持つ
+  版）で書いた
   **最後の SPEC.md** であり，マージ前に履歴から除く．
-- 承認は `status` を `draft` から `agreed` に変えることによる（現行 keel の規約）．
+- 承認は `status` を `draft` から `agreed` に変えることによる（現行 keel の規
+  約）．
   実装は `agreed` になってから始める．
 
 用語は次で固定する．
 
-| 語 | 意味 |
-|---|---|
+| 語                | 意味                                                             |
+| ----------------- | ---------------------------------------------------------------- |
 | 合意（agreement） | 何を満たせば完了か．条件と検証方法の一覧．文書であるとは限らない |
-| SPEC.md | 現行 keel が書く成果物のファイル名．本タスクで廃止する |
-| メモ（note） | 合意が会話を超えて残る必要があるときだけ書く自由記述 |
-| 本 SPEC.md | この文書自身 |
+| SPEC.md           | 現行 keel が書く成果物のファイル名．本タスクで廃止する           |
+| メモ（note）      | 合意が会話を超えて残る必要があるときだけ書く自由記述             |
+| 本 SPEC.md        | この文書自身                                                     |
 
 ## 背景
 
@@ -30,24 +33,26 @@ status: agreed
 pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md に関係する範囲だけ
 書く（実装は pi-herdsman リポジトリ側にあり，dotnix には無い）．
 
-| 用語 | 意味 |
-|---|---|
-| ordinary Lead | 通常の pi セッション．既定のロール．Agent を直接持てる |
-| managed Lead | Manager が assignment のために起動した Lead．セッション種別は不変 |
-| Manager | プロジェクト（1 リポジトリの worktree group）の統括ロール |
-| Chief | 複数プロジェクトをまたぐ監督ロール（workspace 非依存） |
-| Agent | 1 つの bounded task を所有する子プロセス（reviewer など） |
-| assignment | Manager が発行する branch 単位の仕事．`text`（不変，≤1 MiB）と要求証拠を持ち，worktree の退役まで残る |
-| worktree group | primary workspace と，その linked worktree の workspace 群 |
+| 用語           | 意味                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------- |
+| ordinary Lead  | 通常の pi セッション．既定のロール．Agent を直接持てる                                                |
+| managed Lead   | Manager が assignment のために起動した Lead．セッション種別は不変                                     |
+| Manager        | プロジェクト（1 リポジトリの worktree group）の統括ロール                                             |
+| Chief          | 複数プロジェクトをまたぐ監督ロール（workspace 非依存）                                                |
+| Agent          | 1 つの bounded task を所有する子プロセス（reviewer など）                                             |
+| assignment     | Manager が発行する branch 単位の仕事．`text`（不変，≤1 MiB）と要求証拠を持ち，worktree の退役まで残る |
+| worktree group | primary workspace と，その linked worktree の workspace 群                                            |
 
 本 SPEC.md の判断を拘束する Herdsman の性質:
 
-- `delegate_work` は **Manager 専用**で，呼び出し時に権威を再検証する．1 回の呼び出し
+- `delegate_work` は **Manager 専用**で，呼び出し時に権威を再検証する．1 回の呼
+  び出し
   が branch・linked worktree・managed Lead を同時に作る．
 - **Manager は workspace を移動できない**．lease descriptor が pane / tab /
   workspace を固定し，移動すると一致検証に失敗する．
 - **既存セッションを assignment の Lead に昇格させる手段は無い**（ADR 0029 が
-  `/takeover` を削除し，session kind は immutable）．Lead が自分に assignment する
+  `/takeover` を削除し，session kind は immutable）．Lead が自分に assignment す
+  る
   こともできない．
 - 起動時の資源: バンドル agent と `managed-lead` は `--no-skills` で起動し，
   `read` も持たない（`managed-lead` は `tools: [codemode]`）．プロジェクトの
@@ -61,14 +66,17 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
 ### 現在のワークフロー（変更前）
 
 - 議論と調査は primary checkout のセッションで行い，本格作業になると
-  `herdr_worktree_move` で linked worktree へセッションごと移り，マージで primary
+  `herdr_worktree_move` で linked worktree へセッションごと移り，マージで
+  primary
   に戻る．ロールはセッション内エントリで保持されるため，移動後も Lead のまま．
 - `keel` は作業前の gate（interview）で合意を作り，大きな作業では SPEC.md に
   書き出す．`status`（`draft` / `agreed` / `blocked`），blocker セクション，
   言語別テンプレートを持つ．
-- `sail` はその合意を実行する規律で，SPEC.md を読むこと，条件を書き換えないこと，
+- `sail` はその合意を実行する規律で，SPEC.md を読むこと，条件を書き換えないこ
+  と，
   premise が崩れたら gate に戻すこと，証拠は観測値であることを定める．
-- 検証と Git の規範は `.agents/skills/`（プロジェクトスキル。pi が discovery する）
+- 検証と Git の規範は `.agents/skills/`（プロジェクトスキル。pi が discovery す
+  る）
   にあり，3 つとも `disable-model-invocation: true` で手動起動専用になっている．
 - `AGENTS.md` は 2 つある．リポジトリ直下のものと，`~/.pi/agent/AGENTS.md` に
   展開される `configs/home/pi/agent/AGENTS.md`．
@@ -81,7 +89,8 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
 
 ## 問題
 
-- Manager の外向きの手段は `delegate_work` が中心で，些細な相談や調査でも branch・
+- Manager の外向きの手段は `delegate_work` が中心で，些細な相談や調査でも
+  branch・
   linked worktree・durable な assignment が増える．既定の Manager は `read` も
   `agents` も持たないため，「少し調べる」の出口が委譲しかない．
 - Manager は移動できず，既存セッションの adoption も無い．したがって
@@ -91,7 +100,8 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
   （`text` と要求証拠）と commit body に譲れる．残るのは status 規約，
   blocker セクション，テンプレートの維持であり，内容に対して過剰な儀式になって
   いる．
-- 検証と Git の規範は `.agents/skills/` にあるが，バンドル agent と managed Lead は
+- 検証と Git の規範は `.agents/skills/` にあるが，バンドル agent と managed Lead
+  は
   `--no-skills` で起動するため，委譲した作業では規範が届かない．
 - sail の規則は Herdsman のチャーターと agent 定義に重複する．premise 失敗時に
   全体を止める指示は Herdsman の「独立して安全な作業は続ける」と衝突する．
@@ -114,16 +124,19 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
   managed Lead に実行させる．受理は Manager，統合は `integrate_branch`．
 - worktree は A では Worktrunk で自分で切る．Herdsman 管理下の worktree は B の
   assignment だけ．
-- 「Start Manager automatically」を無効にする．primary の新規セッションが Manager
+- 「Start Manager automatically」を無効にする．primary の新規セッションが
+  Manager
   になると linked worktree へ移動できなくなるため．
 
 ### A から B への遷移
 
 - gate は実行主体を決める前に終える．keel を executor 非依存に保ち，Manager に
   同じ interview をやり直させないため．
-- 合意は**メッセージ本文**で Manager に渡す．`files` は任意であり，Manager 自身は
+- 合意は**メッセージ本文**で Manager に渡す．`files` は任意であり，Manager 自身
+  は
   `read` を持たず，一時ファイルの後始末も要るため．
-- assignment の `text` には安定した合意だけを置き，後続の詳細は `message_staff` と
+- assignment の `text` には安定した合意だけを置き，後続の詳細は `message_staff`
+  と
   `retain` で足す．`text` は不変で，scope の再交渉を招かないため．
 
 ### 記録
@@ -138,18 +151,20 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
 
 ### 規範の置き場所
 
-| 内容 | 置き場所 | 届け方 |
-|---|---|---|
-| 規則（activation はユーザー実行，未検証で成功と言わない） | リポジトリ `AGENTS.md` | 全ロールに常時 |
-| minimum 表（下記 4 行） | リポジトリ `AGENTS.md` | 全ロールに常時 |
-| 手順（ビルドアプリの挙動，hook 回復，merge の再編成） | `docs/validation.md`，`docs/git-workflow.md` | `AGENTS.md` から参照し，`read` で必要なとき読む |
+| 内容                                                      | 置き場所                                     | 届け方                                          |
+| --------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------- |
+| 規則（activation はユーザー実行，未検証で成功と言わない） | リポジトリ `AGENTS.md`                       | 全ロールに常時                                  |
+| minimum 表（下記 4 行）                                   | リポジトリ `AGENTS.md`                       | 全ロールに常時                                  |
+| 手順（ビルドアプリの挙動，hook 回復，merge の再編成）     | `docs/validation.md`，`docs/git-workflow.md` | `AGENTS.md` から参照し，`read` で必要なとき読む |
 
 - 検証規則をグローバルの `configs/home/pi/agent/AGENTS.md` に置かない．バンドル
   agent は `inheritGlobalContext: false` で受け取らないため．
-- skill を配達手段にしない（`--no-skills` のロールに届かない）．overlay も使わない
+- skill を配達手段にしない（`--no-skills` のロールに届かない）．overlay も使わな
+  い
   （ロール数だけ増え，ユーザー設定がリポジトリの内容を指す形になる）．
 - `.agents/skills/nix-build`，`.agents/skills/nix-activation`，
-  `.agents/skills/git-workflow` を削除する．内容は `docs/` と `AGENTS.md` に移す．
+  `.agents/skills/git-workflow` を削除する．内容は `docs/` と `AGENTS.md` に移
+  す．
 
 ### keel の変更
 
@@ -173,14 +188,15 @@ convention decides its form.
 
 理由: すべての規則が Herdsman のチャーターと agent 定義に重複するか，置くと浮く
 ほど自明である（下表）．premise 失敗時に全体を止める指示は Herdsman の
-「independent work continues」と衝突するため，むしろ有害．置き換え先を新設しない．
+「independent work continues」と衝突するため，むしろ有害．置き換え先を新設しな
+い．
 
-| sail の規則 | 受け手 |
-|---|---|
-| 合意の同定 | assignment の `text` と要求証拠（B），同じセッションの会話（A） |
-| 条件を書き換えない | 規則として書かない（自明であり，書くと浮く） |
-| premise 失敗の差し戻し | Lead charter の「specific blocker を報告し，完了と主張しない」と keel の「scope changes は合意を先に動かす」 |
-| 証拠は観測値 | Lead charter の「returned evidence から検証する」「incomplete verification を明示する」と，validator / implementer の報告契約 |
+| sail の規則            | 受け手                                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 合意の同定             | assignment の `text` と要求証拠（B），同じセッションの会話（A）                                                               |
+| 条件を書き換えない     | 規則として書かない（自明であり，書くと浮く）                                                                                  |
+| premise 失敗の差し戻し | Lead charter の「specific blocker を報告し，完了と主張しない」と keel の「scope changes は合意を先に動かす」                  |
+| 証拠は観測値           | Lead charter の「returned evidence から検証する」「incomplete verification を明示する」と，validator / implementer の報告契約 |
 
 要求証拠の管理は Manager の役割である（`delegate_work` の `files` が要求証拠に
 なり，`retain` で追加でき，受理と統合の前提として検査される）．Lead の義務は
@@ -197,46 +213,51 @@ A change is not validated until the check for its class passes. Report the
 exact command and its outcome; do not report success for a check you did not
 run.
 
-| Change | Minimum |
-| --- | --- |
+| Change                                                                            | Minimum                 |
+| --------------------------------------------------------------------------------- | ----------------------- |
 | `configs/nixos/`, `configs/hosts/`, `flake.nix`, `overlays/`, or a package change | `nix run .#nixos-build` |
-| `configs/home/` only | `nix run .#home-build` |
-| One option's value, when a full build is disproportionate | `nix eval .#...` |
-| Formatting | `nix fmt` |
+| `configs/home/` only                                                              | `nix run .#home-build`  |
+| One option's value, when a full build is disproportionate                         | `nix eval .#...`        |
+| Formatting                                                                        | `nix fmt`               |
 
 Details are in `docs/validation.md`. Activation is separate; the user runs it.
 ```
 
 あわせて，`AGENTS.md` から SPEC.md と `.agents/skills/` への参照を削除し，
-`docs/validation.md` と `docs/git-workflow.md` への参照に差し替える．Git の不変条件
-（commit 形式，main へ直接 commit しない，remote branch を残す）は `AGENTS.md` に
+`docs/validation.md` と `docs/git-workflow.md` への参照に差し替える．Git の不変
+条件
+（commit 形式，main へ直接 commit しない，remote branch を残す）は `AGENTS.md`
+に
 残す．
 
 ## 変更するファイル
 
-| パス | 変更 |
-|---|---|
-| `AGENTS.md` | SPEC.md 規約を削除，Minimum validation を追加，skill 参照を `docs/` に差し替え，A / B の運用を追記 |
-| `docs/validation.md` | 新規．`.agents/skills/nix-build` と `nix-activation` の内容を移す |
-| `docs/git-workflow.md` | 新規．`.agents/skills/git-workflow` の手順部分を移す |
-| `.agents/skills/nix-build/` | 削除 |
-| `.agents/skills/nix-activation/` | 削除 |
-| `.agents/skills/git-workflow/` | 削除 |
-| `configs/home/pi/agent/skills/keel/SKILL.md` | `## Spec` 節を Gate output に置換 |
-| `configs/home/pi/agent/skills/keel/references/spec-authoring.md` | 削除 |
-| `configs/home/pi/agent/skills/keel/references/templates/` | 削除 |
-| `configs/home/pi/agent/skills/sail/` | 削除（置き換えなし） |
+| パス                                                             | 変更                                                                                               |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `AGENTS.md`                                                      | SPEC.md 規約を削除，Minimum validation を追加，skill 参照を `docs/` に差し替え，A / B の運用を追記 |
+| `docs/validation.md`                                             | 新規．`.agents/skills/nix-build` と `nix-activation` の内容を移す                                  |
+| `docs/git-workflow.md`                                           | 新規．`.agents/skills/git-workflow` の手順部分を移す                                               |
+| `.agents/skills/nix-build/`                                      | 削除                                                                                               |
+| `.agents/skills/nix-activation/`                                 | 削除                                                                                               |
+| `.agents/skills/git-workflow/`                                   | 削除                                                                                               |
+| `configs/home/pi/agent/skills/keel/SKILL.md`                     | `## Spec` 節を Gate output に置換                                                                  |
+| `configs/home/pi/agent/skills/keel/references/spec-authoring.md` | 削除                                                                                               |
+| `configs/home/pi/agent/skills/keel/references/templates/`        | 削除                                                                                               |
+| `configs/home/pi/agent/skills/sail/`                             | 削除（置き換えなし）                                                                               |
 
 ## 対象外
 
-- Herdsman 本体へのパッチ（assignment への既存セッション adoption，`/takeover` の
+- Herdsman 本体へのパッチ（assignment への既存セッション adoption，`/takeover`
+  の
   復活，Manager の workspace 移動，Lead の自己 assignment）
-- coordinator overlay を使うこと（`manager` の `agents` と read 系ツールを含む）．
+- coordinator overlay を使うこと（`manager` の `agents` と read 系ツールを含
+  む）．
   gate は A 側で回すため不要であり，sail の受け皿にもしない
 - グローバルの `configs/home/pi/agent/AGENTS.md` への検証規則の追加
 - バンドル agent の `noSkills` 変更
 - `/skill:` の手動入口を残すための skill stub
-- skiff の無効化と reviewer への移行（Herdsman 配備後に行う．`disable-model-invocation`
+- skiff の無効化と reviewer への移行（Herdsman 配備後に行
+  う．`disable-model-invocation`
   で既定の自動選択から外し，`/skill:skiff` は残す）
 - Herdsman 配備そのものと，配備後の実挙動確認．本 SPEC.md の範囲は静的検証まで
   とする
@@ -249,10 +270,12 @@ Details are in `docs/validation.md`. Activation is separate; the user runs it.
     - ビルドが成功し，`result-home` が生成される
 - 規範が意図した場所にだけ存在する
   - [ ] `test ! -e .agents/skills/nix-build && test ! -e .agents/skills/nix-activation && test ! -e .agents/skills/git-workflow`
-  - [ ] `grep -nE "SPEC\.md|\.agents/skills/(nix-|git-workflow)" AGENTS.md` が何も返さない
+  - [ ] `grep -nE "SPEC\.md|\.agents/skills/(nix-|git-workflow)" AGENTS.md` が何
+        も返さない
   - [ ] `test ! -e configs/home/pi/agent/skills/sail`
   - [ ] `test ! -e configs/home/pi/agent/skills/keel/references/spec-authoring.md && test ! -e configs/home/pi/agent/skills/keel/references/templates`
-  - [ ] `grep -n "spec-authoring\|templates/" configs/home/pi/agent/skills/keel/SKILL.md` が何も返さない
+  - [ ] `grep -n "spec-authoring\|templates/" configs/home/pi/agent/skills/keel/SKILL.md`
+        が何も返さない
 - 新しい置き場所が存在する
   - [ ] `test -f docs/validation.md && test -f docs/git-workflow.md`
 - フォーマット

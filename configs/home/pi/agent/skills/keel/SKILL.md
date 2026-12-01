@@ -16,8 +16,9 @@ description: >
 - Judge the size during the interview. A small task ends at a gate in
   conversation: confirm what to build, what not to build, and how to verify it,
   then get approval before touching code. No spec, note, or file to commit.
-- A large task gets a written spec. Name the evidence -- files touched,
-  behaviours changed, unknowns remaining -- so the spec is justified.
+- A large task gets a written note when the agreement must outlive the
+  conversation. Name the evidence -- files touched, behaviours changed,
+  unknowns remaining -- so the note is justified.
 - Scope changes move in the agreement before anyone acts on them.
 - Point at the agreement with explicit stop conditions, then end the turn.
 
@@ -42,10 +43,9 @@ Stop when every decision still available would leave the agreement as it
 stands. If rounds pass without your understanding improving, say so and step
 back -- the ask itself may be broken.
 
-## Spec
+## Gate output
 
-A large task carries its agreement in a written spec, in the language of the
-session that wrote it. Its name, location, and git handling follow the project's
-convention unless the user says otherwise; read that convention rather than
-asking, and ask only when it is silent. Follow `references/spec-authoring.md`
-for how to draft and promote it.
+Before handing control back, state the agreement: each condition, how it will
+be verified, and what remains undecided. Keep it in the conversation unless the
+agreement has to outlive it; a written note is the fallback, and project
+convention decides its form.
