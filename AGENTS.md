@@ -20,11 +20,13 @@ checkout unless asked.
 
 Make code changes in a linked worktree, not in the primary checkout at
 `~/dotnix`. Do not create a branch in place there with `git switch -c` or
-`git checkout -b`; create a linked worktree from `main` and name it after the
-task.
+`git checkout -b`; create the linked worktree through Herdr and move the
+session there with `herdr_worktree_move`. Do not create it with a separate
+worktree tool: that bypasses Herdr's worktree hooks and workspace tracking.
+Name new worktrees after the task.
 
-Work in that worktree. If the session can move there, move it; do not edit
-worktree files by absolute path from the primary checkout.
+Work in that worktree; do not edit worktree files by absolute path from the
+primary checkout.
 
 When the current directory is already a worktree such as `~/dotnix.<branch>`,
 keep working there and do not nest another one.

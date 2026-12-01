@@ -122,7 +122,7 @@ pi の拡張で，ロールと assignment で作業を分配する．本 SPEC.md
 - **Pattern B（委譲するときだけ）**: 自分が実装しない仕事，または複数 branch の
   台帳が要る仕事に限り `/manager` を使う．合意を渡して `delegate_work` し，
   managed Lead に実行させる．受理は Manager，統合は `integrate_branch`．
-- worktree は A では Worktrunk で自分で切る．Herdsman 管理下の worktree は B の
+- worktree は A では Herdr で自分で切る．Herdsman 管理下の worktree は B の
   assignment だけ．
 - 「Start Manager automatically」を無効にする．primary の新規セッションが
   Manager

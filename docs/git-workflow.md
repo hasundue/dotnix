@@ -36,19 +36,29 @@ Do not push the reorganized branch to `origin`, and do not run `git push` or
 `git pull` on the working branch afterward. Then run the approved validation on
 the branch tip and merge.
 
-Before the merge, return to the primary `main` checkout and merge from there,
-so the local branch tip is what gets merged. Do not merge from the worktree
-being removed. If the session can move to the primary checkout, move it first;
-otherwise open a terminal there.
+Before the merge, return to the primary `main` checkout: call
+`herdr_worktree_move` with `branch: "main"` and continue after the handoff. If
+the session cannot move there, stop and use the integration procedure of the
+authority that owns the branch. Do not merge from the worktree being removed.
 
-The merge takes the branch commits as they stand: do not commit uncommitted
-changes as part of it, and do not squash unless the approved plan says so.
-Leave the source worktree clean before merging.
+Run the merge with Worktrunk from `main`, naming the source branch
+(`wt merge --branch <branch>`), so the local branch tip is what gets merged and
+the source worktree can be removed without displacing the session.
 
-After a successful merge, remove the source worktree and local branch, but keep
-the source remote branch as a checkpoint archive. Rebased commits are never
-pushed, so the archive is not the merged result. Start new work from `main`.
-Pruning archived remote branches is defined in
+Worktrunk's `wt merge` removes the source worktree and its local branch by
+default (`merge.remove` and `remove.delete-branch`); `--no-remove` keeps both.
+It does not touch the source remote branch, so the archive survives the merge.
+
+dotnix sets `merge.commit = false` and `merge.squash = false` in
+`configs/home/worktrunk/default.nix`. So `wt merge` neither commits uncommitted
+changes nor squashes: it merges the branch's commits as they stand. The outcome
+commits are the ones the reorganization above produced, so keep the source
+worktree clean before merging.
+
+After a successful merge, the source worktree and local branch are removed, but
+the source remote branch remains as a checkpoint archive. Rebased commits are
+never pushed, so the archive is not the merged result. Start new work from
+`main`. Pruning archived remote branches is defined in
 `.github/workflows/archive-cleanup.yml`.
 
 Deleting a source branch that was not merged is a separate destructive action;
