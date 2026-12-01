@@ -45,33 +45,6 @@ branch commit in the same step. Do not commit directly to `main` unless
 explicitly asked, and keep a source remote branch after a merge as a
 checkpoint archive.
 
-## Sessions
-
-### Operating modes
-
-Work in **Pattern A** by default: discuss and investigate in the primary
-checkout as an ordinary Lead, move the session to a linked worktree with
-`herdr_worktree_move` when implementation starts, implement and validate in the
-same session, then return to primary and merge. Pattern A uses neither a
-Manager nor assignments, and creates worktrees with Worktrunk.
-
-Use **Pattern B** only for work you will not implement yourself, or when
-multiple branches need a ledger. Pass the agreement to a Manager, which runs
-`delegate_work` and creates the branch, linked worktree, and managed Lead.
-Acceptance is the Manager's; integration is `integrate_branch`. Herdsman-managed
-worktrees belong to Pattern B assignments only.
-
-Disable "Start Manager automatically": a new primary session that becomes a
-Manager cannot move to a linked worktree.
-
-### Delegating
-
-Finish the gate before deciding the executor; do not make a Manager repeat the
-interview. Pass the agreement in the message body — `files` is optional, and a
-Manager has no `read`. Put only the stable agreement in the assignment `text`;
-add later detail with `message_staff` and `retain`, because `text` is immutable
-and renegotiating scope is worse than a follow-up message.
-
 ## Validate
 
 ### Minimum validation

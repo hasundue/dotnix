@@ -232,18 +232,18 @@ Details are in `docs/validation.md`. Activation is separate; the user runs it.
 
 ## 変更するファイル
 
-| パス                                                             | 変更                                                                                               |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `AGENTS.md`                                                      | SPEC.md 規約を削除，Minimum validation を追加，skill 参照を `docs/` に差し替え，A / B の運用を追記 |
-| `docs/validation.md`                                             | 新規．`.agents/skills/nix-build` と `nix-activation` の内容を移す                                  |
-| `docs/git-workflow.md`                                           | 新規．`.agents/skills/git-workflow` の手順部分を移す                                               |
-| `.agents/skills/nix-build/`                                      | 削除                                                                                               |
-| `.agents/skills/nix-activation/`                                 | 削除                                                                                               |
-| `.agents/skills/git-workflow/`                                   | 削除                                                                                               |
-| `configs/home/pi/agent/skills/keel/SKILL.md`                     | `## Spec` 節を Gate output に置換                                                                  |
-| `configs/home/pi/agent/skills/keel/references/spec-authoring.md` | 削除                                                                                               |
-| `configs/home/pi/agent/skills/keel/references/templates/`        | 削除                                                                                               |
-| `configs/home/pi/agent/skills/sail/`                             | 削除（置き換えなし）                                                                               |
+| パス                                                             | 変更                                                                           |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `AGENTS.md`                                                      | SPEC.md 規約を削除，Minimum validation を追加，skill 参照を `docs/` に差し替え |
+| `docs/validation.md`                                             | 新規．`.agents/skills/nix-build` と `nix-activation` の内容を移す              |
+| `docs/git-workflow.md`                                           | 新規．`.agents/skills/git-workflow` の手順部分を移す                           |
+| `.agents/skills/nix-build/`                                      | 削除                                                                           |
+| `.agents/skills/nix-activation/`                                 | 削除                                                                           |
+| `.agents/skills/git-workflow/`                                   | 削除                                                                           |
+| `configs/home/pi/agent/skills/keel/SKILL.md`                     | `## Spec` 節を Gate output に置換                                              |
+| `configs/home/pi/agent/skills/keel/references/spec-authoring.md` | 削除                                                                           |
+| `configs/home/pi/agent/skills/keel/references/templates/`        | 削除                                                                           |
+| `configs/home/pi/agent/skills/sail/`                             | 削除（置き換えなし）                                                           |
 
 ## 対象外
 
