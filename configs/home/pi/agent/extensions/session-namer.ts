@@ -40,6 +40,16 @@ const REQUEST_TIMEOUT_MS = 20_000;
  */
 const MODEL: readonly [provider: string, modelId: string] = ["opencode-go", "glm-5.3-flash"];
 
+/**
+ * Pi Herdsman names ordinary Lead sessions "Flexible Lead" or "Orchestrator
+ * Lead" at session start and claims ownership in the session history. Those
+ * names are role placeholders, not user choices: overwrite them, and Herdsman
+ * — which never rewrites a session whose newest `session_info` entry is not
+ * its own — respects ours from then on. A name set by `/name` matches none of
+ * them and still wins, as do role names like "Manager" or assigned-lead names.
+ */
+const AUTOMATIC_NAMES: readonly string[] = ["Flexible Lead", "Orchestrator Lead"];
+
 const INSTRUCTIONS =
   "Name the coding task the user asked for. Reply with the name only: " +
   "3-6 words, sentence case, always in English whatever the prompt's language, " +
@@ -69,7 +79,8 @@ export default function (pi: ExtensionAPI) {
     // session that already has a name keeps it.
     if (event.messageType !== "user") return;
     if (ctx.mode === "print" || ctx.mode === "json") return;
-    if (attempted || pi.getSessionName()) return;
+    const currentName = pi.getSessionName();
+    if (attempted || (currentName !== "" && !AUTOMATIC_NAMES.includes(currentName))) return;
 
     const { request, workflow, task } = splitPrompt(event.prompt, ctx.cwd);
     if (request === "" && task === null) return;
@@ -126,7 +137,10 @@ export default function (pi: ExtensionAPI) {
         .join(" ");
       const title = normalize(raw);
       // The user may have run `/name` while the request was in flight.
-      if (title !== null && !pi.getSessionName()) pi.setSessionName(title);
+      const currentName = pi.getSessionName();
+      if (title !== null && (currentName === "" || AUTOMATIC_NAMES.includes(currentName))) {
+        pi.setSessionName(title);
+      }
     } catch {
       // A missing name is cosmetic; never fail or delay the turn over it.
     }
