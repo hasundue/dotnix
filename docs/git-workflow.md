@@ -1,8 +1,7 @@
 # Git workflow
 
 These procedures supplement the always-on branch and worktree rules in
-`AGENTS.md`; they do not override them. Follow every approval gate below. Stop
-and ask if a precondition fails or the repository state differs from the plan.
+`AGENTS.md`; they do not override them. Follow every approval gate below.
 
 ## Formatter hook recovery
 
@@ -20,16 +19,16 @@ changed:
 
 ## Merging
 
-Merge from the primary checkout, not from the worktree being removed. An
-ordinary Lead moves there with `herdr_worktree_move` (`branch: "main"`). Keep
-a Manager in the primary checkout; it does not move.
+Per `AGENTS.md`, merge from the primary checkout. Move there with
+`herdr_worktree_move` (`branch: "main"`); a Manager stays in the primary
+checkout and does not move.
 
 Before merging, inspect the branch and propose a plan to the user. The plan
 names the `main`-commit grouping, the scope and body of each commit, and the
 validation. If the commits already follow [Granularity](#granularity) and use
 appropriate scopes, the plan keeps them unchanged; otherwise it reorganizes
-them. Either way, wait for the user's approval before rewriting or merging.
-Meeting Granularity does not count as approval.
+them. Either way, per `AGENTS.md`, wait for the user's approval before
+rewriting or merging.
 
 After approval, if the plan reorganizes the branch, rebase onto the current
 `main` and reorganize checkpoints by outcome in the source branch's checkout.
@@ -37,9 +36,9 @@ Do not push the reorganized branch to `origin`, and do not run `git push` or
 `git pull` on the working branch afterward. Then run the approved validation on
 the branch tip and merge.
 
-Before integrating, the source worktree must be clean and the branch must point
-at the validated tip. Do not include uncommitted changes, and do not squash
-unless the approved plan says so.
+Before integrating, confirm the `AGENTS.md` preconditions: a clean source
+worktree and a branch at the validated tip. Squash only when the approved plan
+says so.
 
 Integrate the accepted branch into `main`:
 
@@ -54,15 +53,10 @@ Integrate the accepted branch into `main`:
   merge commit. It removes the assigned checkout and retires the assignment,
   but leaves the Git branch.
 
-Both leave the source remote branch untouched; keep it as a checkpoint archive.
-Rebased commits are never pushed, so the archive is not the merged result.
-Start new work from `main`. Pruning archived remote branches is defined in
-`.github/workflows/archive-cleanup.yml`.
-
-Deleting a source branch that was not merged is a separate destructive action;
-stop and ask before doing it.
-
-If validation fails, do not merge; stop and ask.
+Both leave the source remote branch untouched, so it becomes the checkpoint
+archive. Rebased commits are never pushed, so the archive is not the merged
+result; start new work from `main`. Pruning archived remote branches is defined
+in `.github/workflows/archive-cleanup.yml`.
 
 ## Commit messages and scopes
 
@@ -125,17 +119,15 @@ outcome resolves, so the reason outlives the branch.
 
 #### Working-branch checkpoints
 
-Make smaller checkpoint commits as useful while working. Checkpoints may be
-incomplete or temporarily leave the project failing validation. If the branch
-needs restructuring, reorganize checkpoints into one or more commits for
-`main`: combine checkpoints for the same outcome, and preserve separate commits
-for distinct outcomes.
+Per `AGENTS.md`, checkpoints may be incomplete or temporarily fail validation.
+If the branch needs restructuring, reorganize checkpoints into one or more
+commits for `main`: combine checkpoints for the same outcome, and preserve
+separate commits for distinct outcomes.
 
 ## Pushing
 
-A commit on a branch is pushed in the same step: `git commit ... && git push`.
-An unpushed commit is unfinished work, not a backup. `push.autoSetupRemote` is
-already set, so a new branch needs no `-u`.
+Per `AGENTS.md`, push each branch commit with `git commit ... && git push`.
+`push.autoSetupRemote` is already set, so a new branch needs no `-u`.
 
 Do not rewrite a pushed commit on a working branch, and do not amend it to fold
 in a later fix: add a commit. A squash merge leaves `main` with one opaque diff,
