@@ -5,6 +5,9 @@
   language of the user's instruction unless they say otherwise.
 - Prefer writing git-managed files in English, unless overridden by the project
   preference or user instructions.
+- Keep communication between agents in English regardless of the user's
+  instruction language: delegated tasks, progress reports, and handoffs between
+  sessions.
 
 ## Japanese
 
