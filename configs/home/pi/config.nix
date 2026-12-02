@@ -53,11 +53,11 @@
     # through Home Manager, while the `pi` app replaces the store snapshot with the
     # working tree so extension edits need no rebuild.
     extensions = [ ./agent/extensions ];
-    # Herdsman provides delegation; its bundled researcher asks for
-    # pi-web-access, so a delegated session uses one toolchain.
+    # Herdsman provides delegation; research goes through ketch, so a
+    # delegated session uses one toolchain.
     packages = [
       "npm:pi-herdsman"
-      "npm:pi-web-access"
+      "git:github.com/1broseidon/ketch"
     ];
   };
 
