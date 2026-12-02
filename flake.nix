@@ -255,11 +255,6 @@
         mdroll = pkgs.callPackage ./packages/mdroll.nix {
           mdrollSrc = inputs.mdroll;
         };
-        pi-trial = pkgs.callPackage ./packages/pi-trial.nix {
-          piConfig = import ./configs/home/pi/config.nix { inherit pkgs; };
-          piAgentDir = ./configs/home/pi/agent;
-          piExtensions = ./configs/home/pi/agent/extensions;
-        };
         pre-commit-config = self.devShells.${pkgs.system}.default.configFile;
       });
       homeConfigurations =

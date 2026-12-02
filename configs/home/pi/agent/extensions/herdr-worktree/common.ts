@@ -3,7 +3,7 @@
  * tool extension and the destination-only handoff extension.
  */
 
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,9 +23,15 @@ export const HANDOFF_MESSAGE =
   "The worktree move is already complete. Do not perform another move. Report that it is done if the move was the request; otherwise continue the remaining task.";
 
 export const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
-const IS_DEV_EXTENSION = process.env.HERDR_WORKTREE_DEV === "1";
 /** Pi's agent directory, which `pi-trial` moves with PI_CODING_AGENT_DIR. */
 const AGENT_DIR = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
+/**
+ * Package extensions declared in `settings.packages` (see
+ * `configs/home/pi/config.nix`). Mirrored from the source's own agent
+ * directory so the destination loads the same entry points without a network
+ * install; keep in sync with the declared `npm:` packages.
+ */
+const PACKAGE_EXTENSIONS = ["pi-herdsman", "pi-web-access"];
 
 export type Worktree = {
   branch?: string;
@@ -158,27 +164,72 @@ export function textResult(text: string, isError = false) {
 /**
  * Arguments for the Pi that receives the handoff, after `--` in the plugin action.
  *
- * A checkout-loaded extension (HERDR_WORKTREE_DEV=1, which `pi-trial` sets)
- * hands off the same explicit set, so the destination loads the code under
- * review instead of the installed copy. The agent directory follows
- * PI_CODING_AGENT_DIR, so a trial keeps its own Herdr state extension while the
- * live profile keeps `~/.pi/agent`.
+ * One shape for every source: the destination loads no installed configuration
+ * (`--no-extensions`) and instead gets the same explicit set the source runs,
+ * with each path derived from the runtime location. EXTENSION_DIR is the
+ * checkout when the source runs under `pi-trial` and the installed copy when
+ * it runs from the live profile, so no environment flag is needed to tell the
+ * two apart. AGENT_DIR follows PI_CODING_AGENT_DIR for the same reason, so a
+ * trial destination reads its own Herdr state extension while a live one reads
+ * `~/.pi/agent`.
+ *
+ * The entries mirror pi's own directory discovery (top-level `*.ts` files plus
+ * each subdirectory's `index.ts`; a subdirectory without one contributes
+ * nothing, exactly as in pi). The match is approximate: pi also follows
+ * symlinked entries, honors a subdirectory `package.json` `pi.extensions`
+ * manifest, accepts `index.js` as well as `index.ts`, and uses readdir order
+ * where we sort for determinism. Harmless with the current directory
+ * contents (no symlinks, no manifests, no `index.js`-only subdirectories),
+ * but a future symlinked or manifest-based extension would be missed by
+ * handoff destinations until mirrored here. The destination-only `handoff.ts`
+ * is appended explicitly because discovery never picks it up. Built-in
+ * extensions are enabled unless excluded, so the defaults travel explicitly
+ * too, otherwise `--no-extensions` would drop them.
+ *
+ * Package extensions from `settings.packages` (Herdsman delegation tools,
+ * web-access tools) travel as explicit `-e <AGENT_DIR>/npm/node_modules/<pkg>`
+ * paths: pi resolves an explicit local directory through the package's own
+ * `pi.extensions` manifest, so the destination loads the same entry points
+ * without a network install. Only packages already installed in the source's
+ * agent directory are mirrored; the rest are skipped gracefully.
  */
-export function handoffArgs(devExtension = IS_DEV_EXTENSION): string[] {
-  const handoff = ["-e", join(EXTENSION_DIR, "handoff.ts")];
-  if (!devExtension) return handoff;
-  // Mirror the activated shape: the always-loaded entry point and the cwd-pinning
-  // extension stay loaded, and only the handoff handler is added for the destination.
-  return [
+export function handoffArgs(): string[] {
+  const args = [
     "--no-extensions",
     "-e",
-    join(AGENT_DIR, "extensions/herdr-agent-state.ts"),
+    "builtin:codemode",
     "-e",
-    join(EXTENSION_DIR, "..", "cwd.ts"),
+    "builtin:tool-search",
     "-e",
-    join(EXTENSION_DIR, "index.ts"),
-    ...handoff,
+    "builtin:mcp",
+    "-e",
+    "builtin:llama.cpp",
   ];
+  const stateExtension = join(AGENT_DIR, "extensions/herdr-agent-state.ts");
+  // Installed by the Herdr home-manager module; a machine without it hands
+  // off without state reporting instead of failing on a missing path.
+  if (existsSync(stateExtension)) args.push("-e", stateExtension);
+  for (const name of PACKAGE_EXTENSIONS) {
+    const pkgDir = join(AGENT_DIR, "npm/node_modules", name);
+    // Not yet installed in the source agent dir (e.g. a fresh trial before
+    // pi's first package install): skip rather than fail on a missing path.
+    if (existsSync(pkgDir)) args.push("-e", pkgDir);
+  }
+  const root = join(EXTENSION_DIR, "..");
+  const entries = readdirSync(root, { withFileTypes: true }).sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+  );
+  for (const entry of entries) {
+    const full = join(root, entry.name);
+    if (entry.isFile() && (entry.name.endsWith(".ts") || entry.name.endsWith(".js"))) {
+      args.push("-e", full);
+    } else if (entry.isDirectory()) {
+      const index = join(full, "index.ts");
+      if (existsSync(index)) args.push("-e", index);
+    }
+  }
+  args.push("-e", join(EXTENSION_DIR, "handoff.ts"));
+  return args;
 }
 
 export function registerHerdrNotice(pi: ExtensionAPI): void {

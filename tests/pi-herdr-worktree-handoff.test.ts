@@ -486,25 +486,69 @@ serialTest("a plugin failure leaves the source clean", async () => {
   assert.equal(files(fixture.stateDir, /^\.handoff-.*\.tmp$/).length, 0);
 });
 
-serialTest("handoff args keep the activated shape in a trial", () => {
-  // The live profile loads only the handoff handler, so the destination keeps
-  // the installed configuration.
-  const live = handoffArgs(false);
-  assert.deepEqual(live.slice(0, 1), ["-e"]);
-  assert.ok(live[1].endsWith(join("herdr-worktree", "handoff.ts")));
-
-  // `pi-trial` sets HERDR_WORKTREE_DEV=1: the destination must load the
-  // checkout extensions and the state extension from its own agent directory.
-  const trial = handoffArgs(true);
-  assert.equal(trial[0], "--no-extensions");
-  assert.deepEqual(
-    trial.filter((arg) => arg === "-e"),
-    ["-e", "-e", "-e", "-e"],
+serialTest("handoff args mirror the activated extensions from the runtime location", () => {
+  // One shape for every source: no installed configuration, just the explicit
+  // set the source runs. The state extension comes from the test's own agent
+  // directory (PI_CODING_AGENT_DIR), the rest from the checkout under review.
+  mkdirSync(join(baseAgentDir, "extensions"), { recursive: true });
+  writeFileSync(
+    join(baseAgentDir, "extensions/herdr-agent-state.ts"),
+    "export default () => {};\n",
   );
-  assert.equal(trial[2], join(baseAgentDir, "extensions/herdr-agent-state.ts"));
-  assert.ok(trial[4].endsWith(join("extensions", "cwd.ts")));
-  assert.ok(trial[6].endsWith(join("herdr-worktree", "index.ts")));
-  assert.ok(trial[8].endsWith(join("herdr-worktree", "handoff.ts")));
+  const args = handoffArgs();
+  assert.equal(args[0], "--no-extensions");
+  // Structural pin on the unified shape: exactly one `--no-extensions`,
+  // every `-e` carries a path, no duplicates, handoff handler loads last.
+  assert.equal(args.filter((arg) => arg === "--no-extensions").length, 1);
+  const values = args.filter((arg) => arg !== "-e" && arg !== "--no-extensions");
+  assert.equal(args.filter((arg) => arg === "-e").length, values.length);
+  assert.equal(new Set(values).size, values.length);
+  for (const value of values) assert.ok(value.length > 0);
+  const paths = args.filter((arg) => arg !== "-e" && arg !== "--no-extensions");
+  assert.ok(paths.includes(join(baseAgentDir, "extensions/herdr-agent-state.ts")));
+  for (const builtin of [
+    "builtin:codemode",
+    "builtin:tool-search",
+    "builtin:mcp",
+    "builtin:llama.cpp",
+  ]) {
+    assert.ok(paths.includes(builtin), `missing ${builtin}`);
+  }
+  for (const relative of [
+    join("extensions", "cwd.ts"),
+    join("extensions", "session-namer.ts"),
+    join("extensions", "sleep-inhibitor.ts"),
+    join("extensions", "worktree-trust.ts"),
+    join("herdr-worktree", "index.ts"),
+  ]) {
+    assert.ok(
+      args.some((arg) => arg.endsWith(relative)),
+      `missing ${relative}`,
+    );
+  }
+  // The destination-only handler loads last and exactly once.
+  assert.equal(args[args.length - 2], "-e");
+  assert.ok(args[args.length - 1].endsWith(join("herdr-worktree", "handoff.ts")));
+  assert.equal(args.filter((arg) => arg.endsWith(join("herdr-worktree", "handoff.ts"))).length, 1);
+});
+
+serialTest("handoff args mirror installed npm package extensions", () => {
+  const herdsmanDir = join(baseAgentDir, "npm/node_modules/pi-herdsman");
+  const webAccessDir = join(baseAgentDir, "npm/node_modules/pi-web-access");
+  mkdirSync(herdsmanDir, { recursive: true });
+  mkdirSync(webAccessDir, { recursive: true });
+  try {
+    const args = handoffArgs();
+    assert.ok(args.includes(herdsmanDir), "missing pi-herdsman package path");
+    assert.ok(args.includes(webAccessDir), "missing pi-web-access package path");
+  } finally {
+    rmSync(join(baseAgentDir, "npm"), { recursive: true, force: true });
+  }
+  // Absent gracefully when the source agent dir has no installed packages
+  // (e.g. a fresh trial before pi's first package install).
+  const args = handoffArgs();
+  assert.ok(!args.some((arg) => arg.includes("node_modules")));
+  assert.equal(args[0], "--no-extensions");
 });
 
 serialTest("the expanded renderer says Prepared", () => {

@@ -1,5 +1,15 @@
 # Declarative Pi configuration shared by the live Home Manager profile
-# (./default.nix) and the `pi-trial` flake app (../../../packages/pi-trial.nix).
+# (./default.nix) and the `pi-trial` flake app (../../../apps/default.nix).
+#
+# Kept as a separate module instead of reading
+# `self.homeConfigurations."hasundue@<host>".config.programs.pi-coding-agent`
+# in the app: both hosts evaluate `settings.extensions` to the same store
+# snapshot, which would freeze the trial's extensions and defeat live edits
+# from the checkout; a per-system app cannot pick the right per-host
+# configuration without hardcoding a host; and the app would evaluate the
+# whole Home Manager closure just to build. This file is a cheap, host-free
+# function of `pkgs` and checkout-relative paths, consumed identically by the
+# profile and the trial so the two cannot drift.
 #
 # `nix run .#pi-trial` evaluates this file directly, so it stays free of Home
 # Manager state: only `pkgs` and paths next to this file. Modules that extend
