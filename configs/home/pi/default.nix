@@ -5,7 +5,7 @@
   ...
 }:
 let
-  # Shared with the pi-trial flake app, which runs these settings against an
+  # Shared with the `pi` flake app, which runs these settings against an
   # isolated agent directory instead of activating a generation.
   piConfig = import ./config.nix { inherit pkgs; };
   opencodeGoKey = config.age.secrets."api/opencode-go".path;

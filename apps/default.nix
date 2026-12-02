@@ -28,12 +28,10 @@ let
   # free of a full home-configuration evaluation; see
   # ../configs/home/pi/config.nix for why the file exists.
   piConfig = import ../configs/home/pi/config.nix { inherit pkgs; };
-  piTrialSettings = pkgs.writeText "pi-trial-settings.json" (builtins.toJSON piConfig.settings);
-  piTrialKeybindings = pkgs.writeText "pi-trial-keybindings.json" (
-    builtins.toJSON piConfig.keybindings
-  );
+  piAppSettings = pkgs.writeText "pi-settings.json" (builtins.toJSON piConfig.settings);
+  piAppKeybindings = pkgs.writeText "pi-keybindings.json" (builtins.toJSON piConfig.keybindings);
 
-  # `pi-trial`: run the Pi configuration declared by this checkout against an
+  # `pi`: run the Pi configuration declared by this checkout against an
   # isolated agent directory, side by side with the live Home Manager generation.
   #
   # The live `~/.pi/agent` is only read: its runtime-managed settings fields,
@@ -42,16 +40,22 @@ let
   # cannot change the live profile.
   #
   # Usage:
-  #   nix run .#pi-trial
-  #   nix run .#pi-trial -- --model opencode-go/hy4-flash
+  #   nix run .#pi
+  #   nix run .#pi -- --model opencode-go/hy4-flash
   #
   # Extension sources come from the checkout when the command runs inside it,
   # so edits load without a rebuild; otherwise the store snapshot is used. Set
   # `PI_TRIAL_SOURCE` to point at a checkout explicitly. The trial state
   # directory defaults to `${XDG_STATE_HOME:-~/.local/state}/pi-trial` and can
   # be moved with `PI_TRIAL_STATE_DIR`.
-  piTrial = pkgs.writeShellApplication {
-    name = "pi-trial";
+  #
+  # The app is named `pi` after the command it runs, but its state directory and
+  # its `PI_TRIAL_*` variables keep the `pi-trial` name: `~/.local/state/pi`
+  # already holds the skiff subagent sessions that both the live and the trial
+  # run share, and `PI_*` is pi's own environment namespace
+  # (PI_CODING_AGENT_DIR, PI_PACKAGE_DIR).
+  piApp = pkgs.writeShellApplication {
+    name = "pi";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.jq
@@ -74,7 +78,7 @@ let
       agent_real="$(realpath -m -- "$agent_dir")"
       live_real="$(realpath -m -- "$live_agent")"
       if [[ $agent_real == "$live_real" ]]; then
-        printf 'pi-trial: refusing to use the live agent directory %s\n' "$live_real" >&2
+        printf 'pi: refusing to use the live agent directory %s\n' "$live_real" >&2
         exit 1
       fi
 
@@ -129,10 +133,10 @@ let
       # checkout declarations win over it, mirroring the live impure-config
       # merger. A trial's own /settings edits are therefore ephemeral.
       if [[ -f $live_agent/settings.json ]]; then
-        jq -s '.[0] * .[1]' "$live_agent/settings.json" "${piTrialSettings}" \
+        jq -s '.[0] * .[1]' "$live_agent/settings.json" "${piAppSettings}" \
           > "$agent_dir/settings.json"
       else
-        cp "${piTrialSettings}" "$agent_dir/settings.json"
+        cp "${piAppSettings}" "$agent_dir/settings.json"
       fi
       if [[ -n $source_root ]]; then
         jq --arg path "$agent_source/extensions" --arg store "${../configs/home/pi/agent/extensions}" \
@@ -141,7 +145,7 @@ let
         mv "$agent_dir/settings.json.tmp" "$agent_dir/settings.json"
       fi
 
-      install -m 644 "${piTrialKeybindings}" "$agent_dir/keybindings.json"
+      install -m 644 "${piAppKeybindings}" "$agent_dir/keybindings.json"
 
       # Credentials stay out of the store and out of the live directory: copy the
       # live file once, after which the trial owns it. A symlink would put pi's
@@ -150,9 +154,9 @@ let
         chmod 600 "$agent_dir/auth.json"
       elif [[ -f $live_agent/auth.json ]]; then
         install -m 600 "$live_agent/auth.json" "$agent_dir/auth.json"
-        printf 'pi-trial: copied a credentials snapshot from %s\n' "$live_agent/auth.json" >&2
+        printf 'pi: copied a credentials snapshot from %s\n' "$live_agent/auth.json" >&2
       else
-        printf 'pi-trial: no %s/auth.json to copy; log in inside the trial\n' "$live_agent" >&2
+        printf 'pi: no %s/auth.json to copy; log in inside the trial\n' "$live_agent" >&2
       fi
 
       # Herdr's state extension is installed by its own module, not by this
@@ -175,7 +179,7 @@ let
     '';
     meta = {
       description = "Run the checkout's Pi configuration in an isolated agent directory";
-      mainProgram = "pi-trial";
+      mainProgram = "pi";
     };
   };
 
@@ -196,10 +200,10 @@ in
   # new setting or extension can be tried beside the live generation. Writes
   # nothing outside the trial state directory. Built here rather than as a
   # flake package: a trial is an entry point, not a dependency, so there is no
-  # `nix build .#pi-trial` surface.
-  "pi-trial" = {
+  # `nix build .#pi` surface.
+  "pi" = {
     type = "app";
-    program = "${piTrial}/bin/pi-trial";
+    program = "${piApp}/bin/pi";
   };
 
   # Build only, for inspection (no sudo; leaves ./result-home)

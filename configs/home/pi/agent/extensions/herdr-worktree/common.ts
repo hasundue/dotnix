@@ -23,7 +23,7 @@ export const HANDOFF_MESSAGE =
   "The worktree move is already complete. Do not perform another move. Report that it is done if the move was the request; otherwise continue the remaining task.";
 
 export const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
-/** Pi's agent directory, which `pi-trial` moves with PI_CODING_AGENT_DIR. */
+/** Pi's agent directory, which the `pi` flake app moves with PI_CODING_AGENT_DIR. */
 const AGENT_DIR = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
 /**
  * Package extensions declared in `settings.packages` (see
@@ -167,9 +167,9 @@ export function textResult(text: string, isError = false) {
  * One shape for every source: the destination loads no installed configuration
  * (`--no-extensions`) and instead gets the same explicit set the source runs,
  * with each path derived from the runtime location. EXTENSION_DIR is the
- * checkout when the source runs under `pi-trial` and the installed copy when
- * it runs from the live profile, so no environment flag is needed to tell the
- * two apart. AGENT_DIR follows PI_CODING_AGENT_DIR for the same reason, so a
+ * checkout when the source runs under the `pi` flake app and the installed copy
+ * when it runs from the live profile, so no environment flag is needed to tell
+ * the two apart. AGENT_DIR follows PI_CODING_AGENT_DIR for the same reason, so a
  * trial destination reads its own Herdr state extension while a live one reads
  * `~/.pi/agent`.
  *

@@ -1,5 +1,5 @@
 # Declarative Pi configuration shared by the live Home Manager profile
-# (./default.nix) and the `pi-trial` flake app (../../../apps/default.nix).
+# (./default.nix) and the `pi` flake app (../../../apps/default.nix).
 #
 # Kept as a separate module instead of reading
 # `self.homeConfigurations."hasundue@<host>".config.programs.pi-coding-agent`
@@ -11,7 +11,7 @@
 # function of `pkgs` and checkout-relative paths, consumed identically by the
 # profile and the trial so the two cannot drift.
 #
-# `nix run .#pi-trial` evaluates this file directly, so it stays free of Home
+# `nix run .#pi` evaluates this file directly, so it stays free of Home
 # Manager state: only `pkgs` and paths next to this file. Modules that extend
 # `programs.pi-coding-agent.settings` elsewhere (for example
 # ../../herdr/default.nix) shape the live profile only; a trial run starts from
@@ -50,7 +50,7 @@
       "-skills/zotero-pdf"
     ];
     # Points at this checkout's copy. The live profile consumes the same value
-    # through Home Manager, while pi-trial replaces the store snapshot with the
+    # through Home Manager, while the `pi` app replaces the store snapshot with the
     # working tree so extension edits need no rebuild.
     extensions = [ ./agent/extensions ];
     # Herdsman provides delegation; its bundled researcher asks for
