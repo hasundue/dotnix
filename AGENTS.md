@@ -13,6 +13,9 @@ to configure something (including yourself), work on this repository.
 
 Do not commit directly to `main` unless explicitly asked.
 
+Deleting a source branch that was not merged is a separate destructive action;
+stop and ask before doing it.
+
 Do not stash, reset, or otherwise transfer uncommitted changes from the primary
 checkout unless asked.
 
@@ -26,7 +29,8 @@ worktree tool: that bypasses Herdr's worktree hooks and workspace tracking.
 Name new worktrees after the task.
 
 Work in that worktree; do not edit worktree files by absolute path from the
-primary checkout.
+primary checkout. Merge from the primary checkout, not from the worktree being
+removed.
 
 When the current directory is already a worktree such as `~/dotnix.<branch>`,
 keep working there and do not nest another one.
@@ -39,13 +43,17 @@ a mistake would then only be fixable destructively.
 Before committing, amending, rebasing, pushing, merging, deleting a source
 branch, or removing a worktree, read and follow
 [docs/git-workflow.md](docs/git-workflow.md). Follow its approval, validation,
-and stop conditions; if a precondition is unmet, stop and ask rather than
-proceeding.
+and stop conditions. Do not merge or rewrite a branch until the user has
+approved the proposed commit grouping and validation; meeting the documented
+granularity does not count as approval. Do not proceed when validation fails,
+the source worktree has uncommitted changes, a precondition is unmet, or the
+repository state differs from the plan: stop and ask.
 
 Use commit messages of the form `scope: imperative summary` and push each
-branch commit in the same step. Do not commit directly to `main` unless
-explicitly asked, and keep a source remote branch after a merge as a
-checkpoint archive.
+branch commit in the same step: an unpushed commit is unfinished work, not a
+backup. Commit checkpoints as useful while working, even when they are
+incomplete or leave validation failing, and keep a source remote branch after a
+merge as a checkpoint archive.
 
 ## Validate
 
