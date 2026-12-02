@@ -178,6 +178,18 @@ export default function (pi: ExtensionAPI) {
     return worktree?.path ?? worktree?.checkout_path;
   }
 
+  /**
+   * The Herdr agent name to carry over to the destination. Herdr names are unique
+   * among live agents, so the handoff plugin retires the source name before it starts
+   * the destination under this one. A pane without a name (for example one whose
+   * agent was replaced) falls back to a generated name.
+   */
+  async function inheritedAgentName(paneId: string): Promise<string | undefined> {
+    const source = await herdrQuiet(["agent", "get", paneId], 10000);
+    const name = source?.result?.agent?.name;
+    return typeof name === "string" && name !== "" ? name : undefined;
+  }
+
   function agentName(branch: string): string {
     const slug = branch
       .toLowerCase()
@@ -322,6 +334,7 @@ export default function (pi: ExtensionAPI) {
         if (!existsSync(sessionFile)) {
           throw new Error(`The Pi session file ${sessionFile} does not exist.`);
         }
+        const inheritedAgent = await inheritedAgentName(oldPaneId);
         const oldWorkspaceId: string | undefined = current?.result?.pane?.workspace_id;
         const oldWorkspace = oldWorkspaceId
           ? await herdr(["workspace", "get", oldWorkspaceId], signal)
@@ -445,9 +458,13 @@ export default function (pi: ExtensionAPI) {
           );
         }
 
-        const agent = agentName(
-          worktree?.branch ?? params.branch ?? (action === "created" ? "pi-worktree" : "existing"),
-        );
+        const agent =
+          inheritedAgent ??
+          agentName(
+            worktree?.branch ??
+              params.branch ??
+              (action === "created" ? "pi-worktree" : "existing"),
+          );
         const destination = destinationCwd;
         const summary = returningToMain
           ? `Prepared a new tab in the main checkout at ${destination}. The old Herdr workspace will be closed by the copied session.`

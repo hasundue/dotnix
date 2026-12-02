@@ -29,11 +29,26 @@ let
       session=$(${jq} -er '.session' "$job.running")
       old_pane=$(${jq} -er '.oldPane' "$job.running")
       readarray -t extra < <(${jq} -r '.extraArgs // [] | .[]' "$job.running")
+      # A name is unique among live agents, and the source agent keeps its name until
+      # its pane closes after this start. Retire the source name first so the
+      # destination can inherit it; restore it when the start fails.
+      retired=
+      if source_agent=$(${timeout} 2s ${herdr} agent get "$old_pane" 2>/dev/null) && \
+        [[ "$(${jq} -r '.result.agent.name // empty' <<<"$source_agent")" == "$agent" ]]; then
+        for _ in 1 2 3; do
+          retired="''${agent:0:20}-old-$RANDOM"
+          ${herdr} agent rename "$old_pane" "$retired" >/dev/null 2>&1 && break
+          retired=
+        done
+      fi
       if output=$(${herdr} agent start "$agent" --kind pi --pane "$pane" --timeout 120000 -- \
         "''${extra[@]}" -a --session "$session" 2>&1); then
         rm -f "$job.running"
       else
         status=$?
+        if [[ -n "$retired" ]]; then
+          ${herdr} agent rename "$old_pane" "$agent" >/dev/null 2>&1 || true
+        fi
         # A start that never registered an agent leaves a prepared session the next
         # move would reject as a duplicate. Remove it only when the pane is free.
         if pane_json=$(${timeout} 2s ${herdr} pane get "$pane" 2>/dev/null) && \

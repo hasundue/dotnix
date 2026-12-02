@@ -85,6 +85,7 @@ type Fixture = {
   turnEnd: (event: any, ctx: any) => Promise<void>;
   warnings: string[];
   failInvoke: boolean;
+  sourceAgentName?: string;
 };
 
 let nextFixture = 0;
@@ -125,6 +126,7 @@ function makeFixture(): Fixture {
     turnEnd: undefined as any,
     warnings,
     failInvoke: false,
+    sourceAgentName: undefined,
   };
 
   const ctx = {
@@ -214,6 +216,11 @@ function herdrResponse(key: string, fixture: Fixture): any {
       },
     };
   }
+  if (key === "agent get p1") {
+    return fixture.sourceAgentName
+      ? { result: { agent: { name: fixture.sourceAgentName, pane_id: "p1" } } }
+      : {};
+  }
   if (key === "agent get p2") return {};
   if (key === "pane get p2") return { result: { pane: {} } };
   if (key === "plugin action invoke handoff --plugin local.worktree-handoff") {
@@ -288,9 +295,41 @@ serialTest("the move result is not published before turn_end", async () => {
   assert.equal(result.details.rootPaneId, "p2");
   assert.equal(result.details.oldPaneId, "p1");
   assert.equal(typeof result.details.agent, "string");
+  assert.match(result.details.agent, /^feature-[a-z0-9]{5}$/);
   const text = result.content.map((part: any) => part.text ?? "").join("");
   assert.match(text, /Prepared/);
   assert.doesNotMatch(text, /Queued/);
+});
+
+serialTest("the destination inherits the source agent name", async () => {
+  const fixture = makeFixture();
+  fixture.sourceAgentName = "lead-worktree-move";
+  const { result, message } = await runMove(fixture);
+
+  assert.equal(result.details.agent, "lead-worktree-move");
+  await fixture.turnEnd({ toolResults: [message] }, fixture.ctx);
+
+  assert.deepEqual(fixture.warnings, []);
+  const jobs = files(fixture.stateDir, /^handoff-.*\.json$/);
+  assert.equal(jobs.length, 1);
+  assert.match(jobs[0], /-lead-worktree-move\.json$/);
+  const job = JSON.parse(readFileSync(join(fixture.stateDir, jobs[0]), "utf8"));
+  assert.equal(job.agent, "lead-worktree-move");
+  assert.equal(job.oldPane, "p1");
+});
+
+serialTest("a source agent without a name gets a generated one", async () => {
+  const fixture = makeFixture();
+  const { result, message } = await runMove(fixture);
+
+  assert.match(result.details.agent, /^feature-[a-z0-9]{5}$/);
+  await fixture.turnEnd({ toolResults: [message] }, fixture.ctx);
+
+  assert.deepEqual(fixture.warnings, []);
+  const jobs = files(fixture.stateDir, /^handoff-.*\.json$/);
+  assert.equal(jobs.length, 1);
+  const job = JSON.parse(readFileSync(join(fixture.stateDir, jobs[0]), "utf8"));
+  assert.equal(job.agent, result.details.agent);
 });
 
 serialTest("turn_end copies the persisted result and queues one job", async () => {
