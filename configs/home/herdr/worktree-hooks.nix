@@ -11,8 +11,18 @@ let
       primary = "$WT_PRIMARY";
       worktree = "$WT_WORKTREE";
     }).post-start;
-  # Flatten Worktrunk's blocks into one ordered script for the plugin.
-  hooks = lib.concatMap (block: lib.attrValues block) hookBlocks;
+  # Flatten only the fast copy hooks from ../worktrunk/hooks.nix:11-24. The
+  # filtering and allowlist live here so mkHooks stays reusable for Worktrunk,
+  # whose post-start also owns the slow setup block.
+  hookAllowlist = [
+    "copy-envrc"
+    "copy-pi-settings"
+  ];
+  hookKeys = lib.concatMap lib.attrNames hookBlocks;
+  missingHooks = lib.subtractLists hookKeys hookAllowlist;
+  fastHooks = lib.concatMap (
+    block: lib.attrValues (lib.filterAttrs (name: _: builtins.elem name hookAllowlist) block)
+  ) hookBlocks;
   pluginId = "local.worktree-hooks";
   pluginDir = "${config.home.homeDirectory}/.config/herdr/plugins/worktree-hooks";
   bash = lib.getExe pkgs.bash;
@@ -31,10 +41,17 @@ let
     export WT_WORKTREE WT_PRIMARY
     cd "$WT_WORKTREE"
 
-    ${lib.concatStringsSep "\n\n" hooks}
-
+    # Emit the completion marker first: no hook may delay the event protocol.
     ${jq} -nc --arg worktree "$WT_WORKTREE" \
       '{event:"worktree.created",worktree:$worktree}'
+
+    ${lib.concatStringsSep "\n\n" fastHooks}
+
+    # The slow setup hook (nix eval/build and symlink) stays out of this event.
+    # Keep this guarded so direnv can never block the already-emitted marker.
+    if test -f .envrc; then
+      direnv allow || true
+    fi
   '';
 
   manifest = ''
@@ -50,6 +67,8 @@ let
     command = [ "${bash}", "${pluginDir}/hooks.sh" ]
   '';
 in
+assert lib.assertMsg (missingHooks == [ ])
+  "worktree-hooks: missing allowlisted hooks in ../worktrunk/hooks.nix: ${lib.concatStringsSep ", " missingHooks}";
 {
   home.file.".config/herdr/plugins/worktree-hooks/herdr-plugin.toml".text = manifest;
   home.file.".config/herdr/plugins/worktree-hooks/hooks.sh".text = script;

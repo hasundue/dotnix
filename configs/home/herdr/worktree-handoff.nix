@@ -29,6 +29,17 @@ let
       session=$(${jq} -er '.session' "$job.running")
       old_pane=$(${jq} -er '.oldPane' "$job.running")
       readarray -t extra < <(${jq} -r '.extraArgs // [] | .[]' "$job.running")
+      # Wait briefly for the destination shell to settle before starting an agent.
+      # `agent start` needs an interactive prompt, but a freshly opened pane may
+      # still be running its startup command. Reuse the pane-free check and cap
+      # the wait so a handoff never blocks indefinitely.
+      deadline=$((SECONDS + 10))
+      until pane_json=$(${timeout} 2s ${herdr} pane get "$pane" 2>/dev/null) && \
+        ${jq} -e '(.result.pane.agent // null) == null and ((.result.pane.agent_session.value // "") == "")' \
+        <<<"$pane_json" >/dev/null 2>&1; do
+        (( SECONDS < deadline )) || break
+        sleep 1
+      done
       # A name is unique among live agents, and the source agent keeps its name until
       # its pane closes after this start. Retire the source name first so the
       # destination can inherit it; restore it when the start fails.
@@ -41,11 +52,25 @@ let
           retired=
         done
       fi
-      if output=$(${herdr} agent start "$agent" --kind pi --pane "$pane" --timeout 120000 -- \
-        "''${extra[@]}" -a --session "$session" 2>&1); then
+      started=
+      for attempt in 1 2 3; do
+        if output=$(${herdr} agent start "$agent" --kind pi --pane "$pane" --timeout 120000 -- \
+          "''${extra[@]}" -a --session "$session" 2>&1); then
+          started=1
+          break
+        else
+          status=$?
+        fi
+        # Retry only transient pane contention; every other error is final.
+        if (( attempt < 3 )) && [[ "$output" == *agent_pane_busy* || "$output" == *timeout* ]]; then
+          sleep 2
+          continue
+        fi
+        break
+      done
+      if [[ -n "$started" ]]; then
         rm -f "$job.running"
       else
-        status=$?
         if [[ -n "$retired" ]]; then
           ${herdr} agent rename "$old_pane" "$agent" >/dev/null 2>&1 || true
         fi
