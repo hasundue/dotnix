@@ -35,6 +35,14 @@ let
 
 in
 {
+  # Run this checkout's Pi configuration in an isolated agent directory, so a
+  # new setting or extension can be tried beside the live generation (see
+  # ../packages/pi-trial.nix). Writes nothing outside the trial state directory.
+  "pi-trial" = {
+    type = "app";
+    program = "${pkgs.pi-trial}/bin/pi-trial";
+  };
+
   # Build only, for inspection (no sudo; leaves ./result-home)
   "home-build" = {
     type = "app";

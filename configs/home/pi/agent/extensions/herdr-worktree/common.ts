@@ -24,6 +24,8 @@ export const HANDOFF_MESSAGE =
 
 export const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
 const IS_DEV_EXTENSION = process.env.HERDR_WORKTREE_DEV === "1";
+/** Pi's agent directory, which `pi-trial` moves with PI_CODING_AGENT_DIR. */
+const AGENT_DIR = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
 
 export type Worktree = {
   branch?: string;
@@ -153,16 +155,24 @@ export function textResult(text: string, isError = false) {
   return { content: [{ type: "text" as const, text }], details: {}, isError };
 }
 
-/** Arguments for the Pi that receives the handoff, after `--` in the plugin action. */
-export function handoffArgs(): string[] {
+/**
+ * Arguments for the Pi that receives the handoff, after `--` in the plugin action.
+ *
+ * A checkout-loaded extension (HERDR_WORKTREE_DEV=1, which `pi-trial` sets)
+ * hands off the same explicit set, so the destination loads the code under
+ * review instead of the installed copy. The agent directory follows
+ * PI_CODING_AGENT_DIR, so a trial keeps its own Herdr state extension while the
+ * live profile keeps `~/.pi/agent`.
+ */
+export function handoffArgs(devExtension = IS_DEV_EXTENSION): string[] {
   const handoff = ["-e", join(EXTENSION_DIR, "handoff.ts")];
-  if (!IS_DEV_EXTENSION) return handoff;
+  if (!devExtension) return handoff;
   // Mirror the activated shape: the always-loaded entry point and the cwd-pinning
   // extension stay loaded, and only the handoff handler is added for the destination.
   return [
     "--no-extensions",
     "-e",
-    join(homedir(), ".pi/agent/extensions/herdr-agent-state.ts"),
+    join(AGENT_DIR, "extensions/herdr-agent-state.ts"),
     "-e",
     join(EXTENSION_DIR, "..", "cwd.ts"),
     "-e",

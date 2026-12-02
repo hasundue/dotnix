@@ -67,8 +67,14 @@ after(() => {
 const { SessionManager, parseSessionEntries } = await import("@earendil-works/pi-coding-agent");
 const { default: extension } =
   await import("../configs/home/pi/agent/extensions/herdr-worktree/index.ts");
-const { HANDOFF_DONE_TYPE, HANDOFF_METADATA_TYPE, HANDOFF_PLUGIN, MOVE_TOOL, renderMoveResult } =
-  await import("../configs/home/pi/agent/extensions/herdr-worktree/common.ts");
+const {
+  HANDOFF_DONE_TYPE,
+  HANDOFF_METADATA_TYPE,
+  HANDOFF_PLUGIN,
+  MOVE_TOOL,
+  handoffArgs,
+  renderMoveResult,
+} = await import("../configs/home/pi/agent/extensions/herdr-worktree/common.ts");
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -478,6 +484,27 @@ serialTest("a plugin failure leaves the source clean", async () => {
   assert.equal(files(fixture.destinationSessionDir, /\.jsonl$/).length, 0);
   assert.equal(files(fixture.stateDir, /^handoff-.*\.json$/).length, 0);
   assert.equal(files(fixture.stateDir, /^\.handoff-.*\.tmp$/).length, 0);
+});
+
+serialTest("handoff args keep the activated shape in a trial", () => {
+  // The live profile loads only the handoff handler, so the destination keeps
+  // the installed configuration.
+  const live = handoffArgs(false);
+  assert.deepEqual(live.slice(0, 1), ["-e"]);
+  assert.ok(live[1].endsWith(join("herdr-worktree", "handoff.ts")));
+
+  // `pi-trial` sets HERDR_WORKTREE_DEV=1: the destination must load the
+  // checkout extensions and the state extension from its own agent directory.
+  const trial = handoffArgs(true);
+  assert.equal(trial[0], "--no-extensions");
+  assert.deepEqual(
+    trial.filter((arg) => arg === "-e"),
+    ["-e", "-e", "-e", "-e"],
+  );
+  assert.equal(trial[2], join(baseAgentDir, "extensions/herdr-agent-state.ts"));
+  assert.ok(trial[4].endsWith(join("extensions", "cwd.ts")));
+  assert.ok(trial[6].endsWith(join("herdr-worktree", "index.ts")));
+  assert.ok(trial[8].endsWith(join("herdr-worktree", "handoff.ts")));
 });
 
 serialTest("the expanded renderer says Prepared", () => {

@@ -5,6 +5,9 @@
   ...
 }:
 let
+  # Shared with the pi-trial flake app, which runs these settings against an
+  # isolated agent directory instead of activating a generation.
+  piConfig = import ./config.nix { inherit pkgs; };
   opencodeGoKey = config.age.secrets."api/opencode-go".path;
   piAuthFile = "${config.programs.pi-coding-agent.configDir}/auth.json";
   piPackage = config.programs.pi-coding-agent.package;
@@ -24,85 +27,15 @@ in
 {
   imports = [ ./zotero.nix ];
 
-  # pi itself plus the PDF toolchain, managed here.
-  #
-  # Policy: use the CLI wherever a binary is enough; keep pure Python only for
-  # table structure and reading-order control. pdf2image and pytesseract are not
-  # included: both merely shell out to the binaries below.
   programs.pi-coding-agent = {
     enable = true;
-    keybindings = {
-      "$schema" = "https://pi.dev/schemas/keybindings.schema.json";
-      "tui.select.up" = [
-        "up"
-        "ctrl+p"
-      ];
-      "tui.select.down" = [
-        "down"
-        "ctrl+n"
-      ];
-    };
+    keybindings = piConfig.keybindings;
 
     # Keep settings.json writable: pi rewrites it (/model, changelog), so only
     # the declared keys are merged in.
     mutableSettings = true;
-    settings = {
-      defaultTools = [
-        "+grep"
-        "+find"
-        "+ls"
-        "+codemode"
-      ];
-      # Skills that stay installed but hidden from discovery; a project opts in
-      # from its .pi/settings.json:
-      #   { "skills": ["~/.pi/agent/skills/pdf-tools", ...] }
-      # Patterns resolve from the agent directory (~/.pi/agent).
-      skills = [
-        # Verifying something on screen is a per-task decision, so it is opt-in
-        # instead of part of every session.
-        "-skills/niri"
-        # Research only: nothing needs them until a project reads papers.
-        "-skills/pdf-tools"
-        "-skills/zotero-pdf"
-      ];
-      extensions = [
-        ./agent/extensions
-      ];
-      # Herdsman provides delegation; its bundled researcher asks for
-      # pi-web-access, so a delegated session uses one toolchain.
-      packages = [
-        "npm:pi-herdsman"
-        "npm:pi-web-access"
-      ];
-    };
-
-    extraPackages = [
-      # CLI: rendering, text extraction, OCR, structural edits
-      pkgs.poppler-utils # pdftoppm, pdftotext, pdfimages, pdfunite, pdfseparate
-      pkgs.tesseract # OCR (tsv / hocr output carries word coordinates)
-      pkgs.qpdf # split, merge, rotate, encrypt, overlay, structural check
-      # Pure Python (no subprocesses of their own): table cells and reading order
-      (pkgs.python3.withPackages (ps: [
-        ps.pypdf
-        # Skip pdfplumber's install check. Its nativeCheckInputs pull
-        # pandas-stubs -> pyiceberg -> geoarrow-pyarrow -> geopandas, and at the
-        # nixpkgs revision pinned here geopandas' tests fail: shapely is fetched
-        # without git metadata, so shapely.__version__ is "0+unknown" and
-        # geopandas disables its >= 2.0 code paths. The runtime closure
-        # (pdfminer-six, pillow, pypdfium2) is unaffected by the tests.
-        #
-        # doCheck, not doInstallCheck: mk-python-derivation derives
-        # doInstallCheck from doCheck, and only a set doInstallCheck splices
-        # nativeInstallCheckInputs into the derivation inputs.
-        (ps.pdfplumber.overridePythonAttrs (_: {
-          doCheck = false;
-        }))
-        # Not a PDF tool: pi bundles no tokenizer for its models, and a
-        # character count is only good to a guess. The BPE file is fetched on
-        # first use, so point TIKTOKEN_CACHE_DIR at a real directory to keep it.
-        ps.tiktoken
-      ]))
-    ];
+    settings = piConfig.settings;
+    extraPackages = piConfig.extraPackages;
   };
 
   # TEMPORARY: Pi resolves auth.json symlinks before locking, which makes a
