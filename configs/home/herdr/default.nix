@@ -18,8 +18,6 @@
       keys.previous_workspace = "alt+up";
       keys.next_workspace = "alt+down";
       theme.name = "kanagawa";
-      # Send agent state notifications through the outer terminal.
-      ui.toast.delivery = "terminal";
       experimental.pane_history = true;
     };
   };
