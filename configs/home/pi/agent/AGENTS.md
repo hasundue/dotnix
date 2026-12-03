@@ -63,11 +63,28 @@ fact-finding on your side; ask the user only for decisions.
 - Do not let the conversation leak into files: they must stand alone for a
   reader who was not part of the dialogue.
 
-# Git discipline
+# Git conventions
 
 - Do not commit directly to the main branch unless explicitly asked. Obtain
-  approval before merging or rewriting history.
+  approval before merging or rewriting history, or before deleting a source
+  branch that was not merged.
 - Follow Conventional Commits.
 - When the user redirects you, checkpoint your unstaged changes before
-  re-editing. Reorganize checkpoints by outcome before landing.
+  re-editing. Commit checkpoints as useful while working. Reorganize
+  checkpoints by outcome before landing.
 - Follow the project's own conventions where they exist.
+
+## Local worktrees
+
+Do code changes in a linked worktree, not in the primary checkout. Create it
+through Herdr and move the session there; a separate worktree tool bypasses
+Herdr's hooks and workspace tracking. Name new worktrees after the task.
+
+Do not edit worktree files by absolute path from the primary checkout. Merge
+from the primary checkout, not from the worktree being removed, and do not
+nest another worktree inside the current one.
+
+Do not stash, reset, or otherwise transfer uncommitted changes from the
+primary checkout unless asked. A dirty primary checkout is acceptable, but do
+not commit or push from that state: a mistake would then only be fixable
+destructively.
