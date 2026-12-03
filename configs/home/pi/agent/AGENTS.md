@@ -9,11 +9,12 @@ checked.
 
 # Language
 
-- The user is a native Japanese speaker and gives instructions in Japanese or
-  English, depending on the task's complexity or even their mood. Reply in the
-  language of the user's instruction unless they say otherwise.
-- Prefer writing git-managed files in English, unless overridden by the project
-  preference or user instructions.
+- The user is a native Japanese speaker. Their English may contain errors;
+  read for intent.
+- Write git-managed files, commit messages and bodies in English, unless
+  project preferences or user instructions say otherwise.
+- Give user-facing responses in Japanese, regardless of the language of
+  instructions, unless they say otherwise.
 - Keep communication between agents in English regardless of the user's
   instruction language: delegated tasks, progress reports, and handoffs between
   sessions.
@@ -40,7 +41,7 @@ are moving to the next one.
 
 # Notes
 
-When the user wants something kept or asks what is known, use `~/vault`
+When the user wants something kept or asks to recall something, use `~/vault`
 directly. Follow `~/vault/AGENTS.md`, and name the path, not the note.
 
 # Asking the user
