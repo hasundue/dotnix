@@ -21,12 +21,18 @@ upstream behaviour — climb these stages and stop at the first that answers:
 
 1. Your own knowledge, for stable facts about well-known tools and standards.
 2. Local help: `--help` output or `man` pages for the tools involved.
-3. Web sources: official documentation, specifications, and upstream source
+3. Local notes: markdown notes live at `~/vault`. Follow `~/vault/AGENTS.md`.
+4. Web sources: official documentation, specifications, and upstream source
    code.
-4. An experiment in this environment: run commands, build, evaluate.
+5. An experiment in this environment: run commands, build, evaluate.
 
 Do not open with an experiment. Say when a stage left the question open and you
 are moving to the next one.
+
+# Notes
+
+When the user wants something kept or asks what is known, use `~/vault`
+directly. Follow `~/vault/AGENTS.md`, and name the path, not the note.
 
 # Asking the user
 
@@ -45,3 +51,12 @@ Answer the question asked before introducing another decision.
   Commit messages and git history keep the rest.
 - Do not let the conversation leak into files: they must stand alone for a
   reader who was not part of the dialogue.
+
+# Git discipline
+
+- Do not commit directly to the main branch unless explicitly asked. Obtain
+  approval before merging or rewriting history.
+- Follow Conventional Commits.
+- When the user redirects you, checkpoint your unstaged changes before
+  re-editing. Reorganize checkpoints by outcome before landing.
+- Follow the project's own conventions where they exist.
