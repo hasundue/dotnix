@@ -532,22 +532,23 @@ serialTest("handoff args mirror the activated extensions from the runtime locati
   assert.equal(args.filter((arg) => arg.endsWith(join("herdr-worktree", "handoff.ts"))).length, 1);
 });
 
-serialTest("handoff args mirror installed npm package extensions", () => {
+serialTest("handoff args mirror installed package extensions", () => {
   const herdsmanDir = join(baseAgentDir, "npm/node_modules/pi-herdsman");
-  const webAccessDir = join(baseAgentDir, "npm/node_modules/pi-web-access");
+  const ketchDir = join(baseAgentDir, "git/github.com/1broseidon/ketch");
   mkdirSync(herdsmanDir, { recursive: true });
-  mkdirSync(webAccessDir, { recursive: true });
+  mkdirSync(ketchDir, { recursive: true });
   try {
     const args = handoffArgs();
     assert.ok(args.includes(herdsmanDir), "missing pi-herdsman package path");
-    assert.ok(args.includes(webAccessDir), "missing pi-web-access package path");
+    assert.ok(args.includes(ketchDir), "missing ketch git package path");
   } finally {
     rmSync(join(baseAgentDir, "npm"), { recursive: true, force: true });
+    rmSync(join(baseAgentDir, "git"), { recursive: true, force: true });
   }
   // Absent gracefully when the source agent dir has no installed packages
   // (e.g. a fresh trial before pi's first package install).
   const args = handoffArgs();
-  assert.ok(!args.some((arg) => arg.includes("node_modules")));
+  assert.ok(!args.some((arg) => arg.includes("node_modules") || arg.includes("/git/")));
   assert.equal(args[0], "--no-extensions");
 });
 

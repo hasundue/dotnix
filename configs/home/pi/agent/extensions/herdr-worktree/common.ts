@@ -27,11 +27,13 @@ export const EXTENSION_DIR = dirname(fileURLToPath(import.meta.url));
 const AGENT_DIR = process.env.PI_CODING_AGENT_DIR ?? join(homedir(), ".pi/agent");
 /**
  * Package extensions declared in `settings.packages` (see
- * `configs/home/pi/config.nix`). Mirrored from the source's own agent
- * directory so the destination loads the same entry points without a network
- * install; keep in sync with the declared `npm:` packages.
+ * `configs/home/pi/config.nix`), as paths relative to AGENT_DIR. Mirrored from
+ * the source's own agent directory so the destination loads the same entry
+ * points without a network install; keep in sync with the declared packages
+ * and with the install layout each source kind uses: npm packages land under
+ * `npm/node_modules/<pkg>`, git packages under `git/<host>/<owner>/<repo>`.
  */
-const PACKAGE_EXTENSIONS = ["pi-herdsman", "pi-web-access"];
+const PACKAGE_EXTENSIONS = ["npm/node_modules/pi-herdsman", "git/github.com/1broseidon/ketch"];
 
 export type Worktree = {
   branch?: string;
@@ -187,7 +189,7 @@ export function textResult(text: string, isError = false) {
  * too, otherwise `--no-extensions` would drop them.
  *
  * Package extensions from `settings.packages` (Herdsman delegation tools,
- * web-access tools) travel as explicit `-e <AGENT_DIR>/npm/node_modules/<pkg>`
+ * ketch research tools) travel as explicit `-e <AGENT_DIR>/<install path>`
  * paths: pi resolves an explicit local directory through the package's own
  * `pi.extensions` manifest, so the destination loads the same entry points
  * without a network install. Only packages already installed in the source's
@@ -209,8 +211,8 @@ export function handoffArgs(): string[] {
   // Installed by the Herdr home-manager module; a machine without it hands
   // off without state reporting instead of failing on a missing path.
   if (existsSync(stateExtension)) args.push("-e", stateExtension);
-  for (const name of PACKAGE_EXTENSIONS) {
-    const pkgDir = join(AGENT_DIR, "npm/node_modules", name);
+  for (const relativePath of PACKAGE_EXTENSIONS) {
+    const pkgDir = join(AGENT_DIR, relativePath);
     // Not yet installed in the source agent dir (e.g. a fresh trial before
     // pi's first package install): skip rather than fail on a missing path.
     if (existsSync(pkgDir)) args.push("-e", pkgDir);
