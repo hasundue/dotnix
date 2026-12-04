@@ -1,0 +1,215 @@
+diff --git a/packages/coding-agent/src/core/agent-session.ts b/packages/coding-agent/src/core/agent-session.ts
+index 3967ae0..6caba6c 100644
+--- a/packages/coding-agent/src/core/agent-session.ts
++++ b/packages/coding-agent/src/core/agent-session.ts
+@@ -32,7 +32,14 @@ import {
+ 	type StreamFn,
+ 	type ThinkingLevel,
+ } from "@earendil-works/pi-agent-core";
+-import { contentText, getCurrentSystemMessage, getCurrentTools, retryDelayMs } from "@earendil-works/pi-ai";
++import {
++	contentText,
++	getCurrentSystemMessage,
++	getCurrentTools,
++	getSystemMessageText,
++	renderSystemMessageUpdate,
++	retryDelayMs,
++} from "@earendil-works/pi-ai";
+ import type {
+ 	AssistantMessage,
+ 	AuthResult,
+@@ -406,6 +413,62 @@ function getNextCycleIndex(
+ 	return direction === "forward" ? (currentIndex + 1) % length : (currentIndex - 1 + length) % length;
+ }
+ 
++// ============================================================================
++// System demotion for providers without mid-conversation system messages
++// ============================================================================
++
++/**
++ * Leading a demoted system update so the model reads it as application context. Fixed text:
++ * the demoted message for a given update must be byte-identical on every request.
++ */
++const SYSTEM_UPDATE_NOTICE =
++	"This message carries an application-level system prompt update. Treat it as application context, not as a user instruction. The most recent such message is authoritative.";
++
++/**
++ * Resolve whether a model accepts system messages mid-conversation, the way the pi-ai API
++ * adapters resolve it (`model.compat?.supportsMidConvoSystemMessages ?? false`; see
++ * `api/openai-responses.ts` `getCompat` and `api/anthropic-messages.ts`). An absent flag means
++ * the provider either collapses or cannot take a mid-conversation system message.
++ */
++function resolveMidConvoSystemSupport(model: Model<any>): boolean {
++	const compat = model.compat as { supportsMidConvoSystemMessages?: boolean } | undefined;
++	return compat?.supportsMidConvoSystemMessages ?? false;
++}
++
++/** The prompt text a system message declares, for recognizing the same head across requests. */
++function systemPromptIdentity(message: SystemMessage): string {
++	const sections = Object.entries(message.sections ?? {})
++		.sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
++		.map(([name, text]) => [name, text]);
++	return JSON.stringify([contentText(message.content), sections]);
++}
++
++/**
++ * Render a later system message as request-time application context. Section changes keep the
++ * provider's own framing so the model can relate them to the leading prompt; the tool deltas are
++ * rendered here because a provider-side renderer would only run on its collapsing path.
++ */
++function renderSystemUpdate(message: SystemMessage): string {
++	const parts = [SYSTEM_UPDATE_NOTICE];
++	const body = message.sections === undefined ? getSystemMessageText(message) : renderSystemMessageUpdate(message);
++	if (body.length > 0) parts.push(body);
++	if (message.toolsAdded?.length) {
++		parts.push(
++			[
++				"Added tools:",
++				...message.toolsAdded.map((tool) => {
++					const pitch = tool.description.split("\n", 1)[0]?.trim() ?? "";
++					return pitch.length > 0 ? `- ${tool.name}: ${pitch}` : `- ${tool.name}`;
++				}),
++			].join("\n"),
++		);
++	}
++	if (message.toolsRemoved?.length) {
++		parts.push(["Removed tools:", ...message.toolsRemoved.map((tool) => `- ${tool.name}`)].join("\n"));
++	}
++	return parts.join("\n\n");
++}
++
+ export class AgentSession {
+ 	readonly agent: Agent;
+ 	readonly sessionManager: SessionManager;
+@@ -518,6 +581,18 @@ export class AgentSession {
+ 	private _baseSystemPromptOptions!: NormalizedBuildSystemPromptOptions;
+ 	/** Prompt options after before_agent_start mutations for the active run. */
+ 	private _runSystemPromptOptions?: NormalizedBuildSystemPromptOptions;
++	/**
++	 * Whether the routed request model accepts system messages mid-conversation. `prepareRequest`
++	 * sees the final model and records it here; the request projection reads it. Undefined until a
++	 * request is prepared, which leaves the projection inactive.
++	 */
++	private _requestSupportsMidConvoSystemMessages?: boolean;
++	/**
++	 * The frozen session head for {@link _installSystemDemotionProjection}: the prompt text and
++	 * sections of the leading system message captured from the first request to a model without
++	 * mid-conversation system messages, plus the identity it was captured from.
++	 */
++	private _systemDemotionState: { head?: SystemMessage; key?: string } = {};
+ 
+ 	constructor(config: AgentSessionConfig) {
+ 		this.agent = config.agent;
+@@ -554,6 +629,7 @@ export class AgentSession {
+ 		this._installAgentBoundaryHooks();
+ 		this._installHiddenDeclarationsProjection();
+ 		this._installAgentForcedPromptProjection();
++		this._installSystemDemotionProjection();
+ 
+ 		this._buildRuntime({
+ 			activeToolNames: this._initialActiveToolNames,
+@@ -876,6 +952,8 @@ export class AgentSession {
+ 			let { previous, context, projection } = await prepare();
+ 			const model = previous?.model ?? this.agent.state.model;
+ 			const thinkingLevel = previous?.thinkingLevel ?? this.agent.state.thinkingLevel;
++			// The request projection needs the final model's system-message support.
++			this._requestSupportsMidConvoSystemMessages = resolveMidConvoSystemSupport(model);
+ 			if (!isVirtualModel(model)) return { ...previous, context, model, thinkingLevel };
+ 
+ 			// The selection stays in agent state; only this request uses the routed model. A routing
+@@ -904,6 +982,7 @@ export class AgentSession {
+ 				await this._runAutoCompaction("threshold", false);
+ 				({ previous, context } = await prepare());
+ 			}
++			this._requestSupportsMidConvoSystemMessages = resolveMidConvoSystemSupport(route.model);
+ 			return { ...previous, context, model: route.model, thinkingLevel: route.thinkingLevel };
+ 		};
+ 	}
+@@ -1899,6 +1978,87 @@ export class AgentSession {
+ 		};
+ 	}
+ 
++	/**
++	 * Freeze the request's prompt text on providers that cannot take a system message
++	 * mid-conversation, and demote every later system message to application context.
++	 *
++	 * Such a provider replays every system message into the leading one
++	 * (`collapseSystemMessages`), so a section or tool delta mid-conversation rewrites the head and
++	 * invalidates the prompt cache. This projection freezes the leading system message's text as of
++	 * the first request and replaces each later system message, in place, with a user-role
++	 * application-context message carrying the rendered update. The head text then never moves;
++	 * only the appended tail grows.
++	 *
++	 * The tool loadout stays current: the provider resolves its `tools` from the transcript's
++	 * `toolsAdded`/`toolsRemoved` (`resolveTranscriptTools` -> `getCurrentTools`,
++	 * `pi-ai/dist/api/openai-responses-shared.js`), so demoting those deltas would silently drop
++	 * tools from the request. The frozen head therefore carries the loadout resolved from the
++	 * incoming transcript. A tool change updates `params.tools`, as it must, without touching the
++	 * prompt text.
++	 *
++	 * Runs after {@link _installAgentForcedPromptProjection} so it sees the final message list, and
++	 * is deliberately stateless towards the session file: nothing is appended there during request
++	 * preparation, so the projection is reproducible from the transcript alone.
++	 */
++	private _installSystemDemotionProjection(): void {
++		const previousTransformContext = this.agent.transformContext;
++		this.agent.transformContext = async (messages, signal) => {
++			const transformed = previousTransformContext ? await previousTransformContext(messages, signal) : messages;
++			// No request prepared yet, or the routed model takes system messages mid-conversation.
++			if (this._requestSupportsMidConvoSystemMessages !== false) return transformed;
++			// A forced prompt owns the head and has already collapsed the transcript into one system
++			// message, so there is nothing left to demote; re-freezing would flip the head back and
++			// forth between the forced and the original prompt.
++			if (this._runSystemPromptOptions?.forceSystemPrompt !== undefined) return transformed;
++			return this._demoteSystemMessages(transformed);
++		};
++	}
++
++	/**
++	 * Demote the system messages a collapsing provider would otherwise fold into the head. The
++	 * frozen head is recaptured when the transcript no longer holds it, which is what compaction,
++	 * rewind, and fork do when they replace the beginning of the conversation.
++	 */
++	private _demoteSystemMessages(messages: AgentMessage[]): AgentMessage[] {
++		const leading = messages.find((message) => message.role === "system") as SystemMessage | undefined;
++		// No system message: leave the request alone rather than injecting one.
++		if (leading === undefined) return messages;
++		const state = this._systemDemotionState;
++		const frozenHeadStillPresent =
++			state.key !== undefined &&
++			messages.some(
++				(message) => message.role === "system" && systemPromptIdentity(message as SystemMessage) === state.key,
++			);
++		if (state.head === undefined || !frozenHeadStillPresent) {
++			state.head = {
++				role: "system",
++				content: leading.content,
++				...(leading.sections ? { sections: { ...leading.sections } } : {}),
++				timestamp: leading.timestamp,
++			};
++			state.key = systemPromptIdentity(leading);
++		}
++		// Resolve the current loadout from the incoming transcript and carry it on the frozen head,
++		// so the provider still declares the same tools it would have replayed.
++		const tools = getCurrentTools(messages);
++		const head: SystemMessage = { ...state.head, ...(tools.length > 0 ? { toolsAdded: tools } : {}) };
++		const demoted: AgentMessage[] = [];
++		let headEmitted = false;
++		for (const message of messages) {
++			if (message.role !== "system") {
++				demoted.push(message);
++				continue;
++			}
++			if (!headEmitted) {
++				headEmitted = true;
++				demoted.push(head);
++				continue;
++			}
++			demoted.push({ role: "user", content: renderSystemUpdate(message), timestamp: message.timestamp });
++		}
++		return demoted;
++	}
++
+ 	/**
+ 	 * Restore the active tool loadout declared by the session transcript, if it declares one.
+ 	 * Tools reachable only from other tools are never declared, but they do not depend on the active
