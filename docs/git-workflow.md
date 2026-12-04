@@ -1,34 +1,25 @@
 # Git workflow
 
-These procedures supplement the always-on branch and worktree rules in
-`AGENTS.md`; they do not override them. Follow every approval gate below.
-
-## Formatter hook recovery
-
-If a pre-commit hook applies formatting and aborts the commit because files
-changed:
-
-1. Inspect the complete staged and unstaged diffs.
-2. If every change is formatting-only and limited to files already intended for
-   the commit, stage those paths explicitly and retry the commit. Let the hooks
-   run again; proceed only when they pass. This routine retry does not need
-   additional user approval.
-3. If the hook made unexpected or non-formatting changes, another check failed,
-   or unrelated edits could be included, stop and ask before recovery. Do not
-   use `git add -A` for this retry.
+The generic rules live in the git-workflow skill
+(`~/.pi/agent/skills/git-workflow/SKILL.md`): approval gates, granularity,
+checkpoints, hook recovery, and push discipline. This file keeps only the
+mechanics specific to dotnix. Follow every approval gate in the skill.
 
 ## Merging
 
 Per `AGENTS.md`, merge from the primary checkout. Move there with
-`herdr_worktree_move` (`branch: "main"`); a Manager stays in the primary
-checkout and does not move.
+`herdr_worktree_move` (`branch: "main"`).
+
+This section is the mechanics for a session that worked in a linked worktree. A
+Manager finalizing an assigned branch follows its own role instructions instead
+of the `wt merge` step below; the archive rules at the end still apply.
 
 Before merging, inspect the branch and propose a plan to the user. The plan
 names the `main`-commit grouping, the scope and body of each commit, and the
-validation. If the commits already follow [Granularity](#granularity) and use
-appropriate scopes, the plan keeps them unchanged; otherwise it reorganizes
-them. Either way, per `AGENTS.md`, wait for the user's approval before
-rewriting or merging.
+validation. If the commits already follow the granularity rules in the
+git-workflow skill and use appropriate scopes, the plan keeps them unchanged;
+otherwise it reorganizes them. Either way, per `AGENTS.md`, wait for the
+user's approval before rewriting or merging.
 
 After approval, if the plan reorganizes the branch, rebase onto the current
 `main` and reorganize checkpoints by outcome in the source branch's checkout.
@@ -40,99 +31,23 @@ Before integrating, confirm the `AGENTS.md` preconditions: a clean source
 worktree and a branch at the validated tip. Squash only when the approved plan
 says so.
 
-Integrate the accepted branch into `main`:
+Integrate the accepted branch into `main` by running `wt merge --branch
+<branch>`. dotnix sets `merge.commit = false` and `merge.squash = false` in
+`configs/home/worktrunk/default.nix`, so integration neither commits
+uncommitted changes nor squashes, and worktrunk removes the source worktree and
+its local branch.
 
-- Ordinary Lead: run `wt merge --branch <branch>`. Worktrunk removes the source
-  worktree and local branch by default (`merge.remove` and
-  `remove.delete-branch`); `--no-remove` keeps both. dotnix sets
-  `merge.commit = false` and `merge.squash = false` in
-  `configs/home/worktrunk/default.nix`, so it neither commits uncommitted
-  changes nor squashes.
-- Manager: call `integrate_branch` with the accepted full commit SHA. It
-  fast-forwards or, with explicit authorization, creates a clean divergent
-  merge commit. It removes the assigned checkout and retires the assignment,
-  but leaves the Git branch.
-
-Both leave the source remote branch untouched, so it becomes the checkpoint
-archive. Rebased commits are never pushed, so the archive is not the merged
+The integration leaves the source remote branch untouched, so it becomes the
+checkpoint archive. Unlike `wt merge`, a Manager's integration leaves the local
+Git branch in place; deleting a leftover local branch is a separate cleanup
+decision. Rebased commits are never pushed, so the archive is not the merged
 result; start new work from `main`. Pruning archived remote branches is defined
 in `.github/workflows/archive-cleanup.yml`.
 
-## Commit messages and scopes
-
-Use this format:
-
-```
-scope: imperative summary
-```
-
-Always use a scope. Use imperative mood and no period at the end.
-
-The scope names the config that changed — normally the leaf of the primary
-config's directory — even when the outcome also requires changes elsewhere:
-
-| Changed path                                           | Scope      |
-| ------------------------------------------------------ | ---------- |
-| `configs/home/niri/default.nix`                        | `niri`     |
-| `configs/nixos/waybar/default.nix`                     | `waybar`   |
-| `configs/home/pi/agent/skills/skiff/SKILL.md`          | `pi/skiff` |
-| `configs/home/pi/agent/AGENTS.md`                      | `pi`       |
-| `configs/home/default.nix`, the `programs.tmux` block  | `tmux`     |
-| `configs/home/default.nix`, imports or `home.packages` | `home`     |
-
-When the primary config has no directory of its own — it lives as one block in a
-shared file such as `configs/home/default.nix` — name the block's module instead
-of the file's parent directory: the `programs.tmux` block is `tmux`, not `home`.
-Name the parent (`home`) only when the change concerns the whole file: imports,
-`home.packages`, or several blocks at once (`treewide:` may fit instead).
-
-Add one parent when the leaf alone does not identify the config:
-
-- The same config exists under several parents: `configs/home/waybar` and
-  `configs/nixos/waybar` → `home/waybar` and `nixos/waybar`.
-- The config lives inside a feature's own data directory, where the leaf is a
-  skill, extension, or prompt that only makes sense under that feature:
-  `configs/home/pi/agent/skills/skiff/` → `pi/skiff`.
-
-Configs that merely sit in directories sharing a name keep the leaf
-(`configs/home/desktop` and `configs/nixos/desktop` → `desktop:`). Use
-`treewide:` for a cohesive outcome that spans multiple config scopes without a
-clear primary config.
-
-### Fixed scopes
-
-- `agents:` — the root `AGENTS.md` and `docs/`
-- `chore:` — files that belong to no feature: `.gitignore`, `.config/`,
-  `.github/`
-- `flake:` — `flake.nix`, flake inputs
-
-### Granularity
-
-#### Commits that land on `main`
-
-Use one commit per distinct, independently meaningful outcome. Keep all changes
-needed for one outcome together, even when they touch multiple files or configs;
-keep distinct outcomes in separate commits. Each commit must leave the project
-coherent. Run validation on the branch tip, not at every commit boundary. Each
-commit that lands an outcome on `main` has a body that states the problem the
-outcome resolves, so the reason outlives the branch.
-
-#### Working-branch checkpoints
-
-Per `AGENTS.md`, checkpoints may be incomplete or temporarily fail validation.
-If the branch needs restructuring, reorganize checkpoints into one or more
-commits for `main`: combine checkpoints for the same outcome, and preserve
-separate commits for distinct outcomes.
-
 ## Pushing
 
-Per `AGENTS.md`, push each branch commit with `git commit ... && git push`.
-`push.autoSetupRemote` is already set, so a new branch needs no `-u`.
-
-Do not rewrite a pushed commit on a working branch, and do not amend it to fold
-in a later fix: add a commit. A squash merge leaves `main` with one opaque diff,
-and the remote branch keeps the last pushed checkpoint sequence as its archive;
-rewriting pushed commits would desynchronize the reviewed archive.
-For an explicitly authorized change on `main`, add a fix commit. The only
-exception is the approved local reorganization under [Merging](#merging); never
-push its result.
+Push each branch commit as you make it with `git commit ... && git push`;
+`push.autoSetupRemote` is set, so a new branch needs no `-u`. Never rewrite a
+pushed commit: the source remote branch left after a merge (see
+[Merging](#merging)) is the checkpoint archive, and rewriting it would
+desynchronize the reviewed archive.

@@ -7,53 +7,12 @@ You, the coding agent reading this file, and the system you and the user are
 operating on, are likely configured via Nix in this very repository. When asked
 to configure something (including yourself), work on this repository.
 
-## Git Conventions
+## Git commits
 
-### Branches
-
-Do not commit directly to `main` unless explicitly asked.
-
-Deleting a source branch that was not merged is a separate destructive action;
-stop and ask before doing it.
-
-Do not stash, reset, or otherwise transfer uncommitted changes from the primary
-checkout unless asked.
-
-### Worktrees
-
-Make code changes in a linked worktree, not in the primary checkout at
-`~/dotnix`. Do not create a branch in place there with `git switch -c` or
-`git checkout -b`; create the linked worktree through Herdr and move the
-session there with `herdr_worktree_move`. Do not create it with a separate
-worktree tool: that bypasses Herdr's worktree hooks and workspace tracking.
-Name new worktrees after the task.
-
-Work in that worktree; do not edit worktree files by absolute path from the
-primary checkout. Merge from the primary checkout, not from the worktree being
-removed.
-
-When the current directory is already a worktree such as `~/dotnix.<branch>`,
-keep working there and do not nest another one.
-
-A dirty `main` is acceptable. Do not commit or push to `main` from that state:
-a mistake would then only be fixable destructively.
-
-### Git workflow
-
-Before committing, amending, rebasing, pushing, merging, deleting a source
-branch, or removing a worktree, read and follow
-[docs/git-workflow.md](docs/git-workflow.md). Follow its approval, validation,
-and stop conditions. Do not merge or rewrite a branch until the user has
-approved the proposed commit grouping and validation; meeting the documented
-granularity does not count as approval. Do not proceed when validation fails,
-the source worktree has uncommitted changes, a precondition is unmet, or the
-repository state differs from the plan: stop and ask.
-
-Use commit messages of the form `scope: imperative summary` and push each
-branch commit in the same step: an unpushed commit is unfinished work, not a
-backup. Commit checkpoints as useful while working, even when they are
-incomplete or leave validation failing, and keep a source remote branch after a
-merge as a checkpoint archive.
+- Keep history linear. When writing a commit message, follow the scope table
+  in [docs/commit-scope.md](docs/commit-scope.md).
+- Merge from the primary checkout; the mechanics are in
+  [docs/git-workflow.md](docs/git-workflow.md).
 
 ## Validate
 
@@ -131,3 +90,16 @@ the user explicitly instructs an activation; in that case follow
 `docs/validation.md`. The user runs commands that need sudo; do not ask for a
 sudo password or add non-interactive elevation. Verify the result after any
 activation.
+
+## Delegation
+
+A delegated agent receives only the assignment text and attached files — not
+this conversation. When delegating, the brief must state the worktree path to
+work in, the validation to run for the change class (see Validate), and any
+skill to use: a skill the role has not been granted must arrive as an
+attached file, and vault rules must be referenced (`~/vault/AGENTS.md`) or
+carried in the brief.
+
+As the delegated agent, follow the brief's stated worktree path and
+validation; before the step that needs a named skill, load it if your role
+can, and otherwise use the attached text.
