@@ -11,6 +11,8 @@ to configure something (including yourself), work on this repository.
 
 - Keep history linear. When writing a commit message, follow the scope table
   in [docs/commit-scope.md](docs/commit-scope.md).
+- Merge from the primary checkout; the mechanics are in
+  [docs/git-workflow.md](docs/git-workflow.md).
 
 ## Validate
 
@@ -88,3 +90,16 @@ the user explicitly instructs an activation; in that case follow
 `docs/validation.md`. The user runs commands that need sudo; do not ask for a
 sudo password or add non-interactive elevation. Verify the result after any
 activation.
+
+## Delegation
+
+A delegated agent receives only the assignment text and attached files — not
+this conversation. When delegating, the brief must state the worktree path to
+work in, the validation to run for the change class (see Validate), and any
+skill to use: a skill the role has not been granted must arrive as an
+attached file, and vault rules must be referenced (`~/vault/AGENTS.md`) or
+carried in the brief.
+
+As the delegated agent, follow the brief's stated worktree path and
+validation; before the step that needs a named skill, load it if your role
+can, and otherwise use the attached text.
