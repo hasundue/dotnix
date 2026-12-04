@@ -10,7 +10,7 @@ config's directory — even when the outcome also requires changes elsewhere:
 | ------------------------------------------------------- | ------------ |
 | `configs/home/desktop/niri/`                            | `niri`       |
 | `configs/nixos/desktop/kanata.nix`                      | `kanata`     |
-| `configs/home/pi/agent/skills/skiff/SKILL.md`           | `pi/skiff`   |
+| `configs/home/pi/agent/skills/niri/SKILL.md`            | `pi/niri`    |
 | `configs/home/pi/agent/AGENTS.md`                       | `pi`         |
 | `configs/home/default.nix`, the `programs.direnv` block | `direnv`     |
 | `configs/home/default.nix`, imports or `home.packages`  | `home`       |
@@ -28,7 +28,7 @@ Add one parent when the leaf alone does not identify the config:
   `configs/nixos/nix.nix` → `home/nix` and `nixos/nix`.
 - The config lives inside a feature's own data directory, where the leaf is a
   skill, extension, or prompt that only makes sense under that feature:
-  `configs/home/pi/agent/skills/skiff/` → `pi/skiff`.
+  `configs/home/pi/agent/skills/niri/` → `pi/niri`.
 
 Configs that merely sit in directories sharing a name keep the leaf
 (`configs/home/desktop` and `configs/nixos/desktop` → `desktop:`). Use
