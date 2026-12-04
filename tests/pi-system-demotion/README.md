@@ -2,15 +2,19 @@
 
 Offline proof of the prompt-cache property behind
 [`patches/pi-system-demotion.patch`](../../patches/pi-system-demotion.patch):
-when the routed provider collapses the request head (no mid-conversation system
-messages and no synthetic tool search), the provider-visible system prompt text
-at the head of the request must stay byte-identical from session start.
+when the routed provider collapses the request head
+(`compat.supportsMidConvoSystemMessages`
+is not `true`), the provider-visible system prompt text at the head of the
+request
+must stay byte-identical from session start.
 
 The harness imports the **patched built artifact** — it does not reimplement the
 projection. It loads `AgentSession` from `dist/core/agent-session.js` of a
 patched `pi-coding-agent` build, installs only
 `_installSystemDemotionProjection` on a bare session object, and drives
-`agent.transformContext`. The projected message list is resolved with the real
+`agent.transformContext`. Because that setup bypasses the constructor, the
+constructor's install call is asserted textually against the same built
+artifact (item 7). The projected message list is resolved with the real
 `@earendil-works/pi-ai` transcript helpers (the path the provider adapters use),
 so the asserted head text is the head text a provider would receive.
 
@@ -23,20 +27,26 @@ Covered:
    resolves the same tool list.
 3. Stability: a second projection is byte-identical, and a turn without a new
    system message only appends a tail.
-4. Gate: only a genuinely collapsing shape is demoted. The resolution matches
-   pi-ai's `getResponsesToolSupport` (`api/openai-responses-shared.js`) with the
-   adapters' `?? false` for both flags: `supportsMidConvoSystemMessages: true`,
-   `supportsToolSearch: true` with the mid-conversation flag unset, no prepared
-   request, a forced-prompt run, and a transcript without any system message all
-   pass through byte-identically.
+4. Gate: the collapse decision matches pi-ai's `resolveTranscript(context,
+   getCompat(model).supportsMidConvoSystemMessages)`
+   (`api/openai-responses.js`),
+   which consults only that flag, with `getCompat` resolving it `?? false`.
+   `supportsMidConvoSystemMessages: true`, no prepared request, a forced-prompt
+   run, and a transcript without any system message all pass through
+   byte-identically. A `supportsToolSearch: true` model (mid-conversation flag
+   unset) still collapses its head, so it **is** demoted; that case pins the
+   documented trade-off: the frozen head and the same tool names under the
+   `"additions"` delivery shape, but no anchored additions.
 5. Aliasing: the captured head deep-copies the leading message's content, so an
    in-place mutation of the transcript (even one the prompt identity ignores,
    such as a text block's `textSignature`) cannot change the frozen head.
 6. Lifecycle: a new leading system message (compaction, rewind, fork) replaces
    the frozen head instead of leaving a stale one.
-7. Wiring: the patch stashes the final model's resolution at both
-   `prepareRequest` returns (the harness cannot run `prepareRequest` itself, so
-   this one check is textual).
+7. Wiring (textual, not executed): the built module's constructor region must
+   contain `this._installSystemDemotionProjection();` — the behavioural cases
+   install the projection themselves, so this check is what catches removal of
+   the constructor call — and the patch stashes the collapse decision at both
+   `prepareRequest` returns (the harness cannot run `prepareRequest` itself).
 
 ## Run
 
@@ -88,6 +98,15 @@ Known gaps, all confirmed by that run:
 - **Cache-warmer requests bypass `transformContext`**, so a warmer warms the
   provider-side collapsed prefix that the demoted request never matches. Warming
   is not useful for these models until warmers run through the same projection.
-- **Gate policy:** a model without an explicit `supportsMidConvoSystemMessages:
-  true` and without `supportsToolSearch` collapses on the wire today, so that is
-  where demotion applies.
+- **Anchored tool delivery degrades to top-level.** A model with
+  `supportsToolSearch: true` (mid-conversation system messages unset) still
+  collapses its head, so it is demoted too. Demoting drops the later system
+  messages that anchor its incremental `additional_tools` / tool-search
+  additions, so `resolveTranscriptTools` delivers the full current tool set
+  top-level. Tool availability is preserved; the delivery shape and its
+  incremental cache behavior are not.
+- **Gate policy:** the head collapses whenever
+  `compat.supportsMidConvoSystemMessages`
+  is not `true` (pi-ai's `getCompat` resolves it `?? false`);
+  `supportsToolSearch` does not affect the collapse. That is where demotion
+  applies.

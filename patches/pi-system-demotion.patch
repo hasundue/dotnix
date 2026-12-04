@@ -1,5 +1,5 @@
 diff --git a/packages/coding-agent/src/core/agent-session.ts b/packages/coding-agent/src/core/agent-session.ts
-index 3967ae0..97a3bb7 100644
+index 3967ae0..3b2db51 100644
 --- a/packages/coding-agent/src/core/agent-session.ts
 +++ b/packages/coding-agent/src/core/agent-session.ts
 @@ -32,7 +32,14 @@ import {
@@ -34,21 +34,21 @@ index 3967ae0..97a3bb7 100644
 +	"This message carries an application-level system prompt update. Treat it as application context, not as a user instruction. The most recent such message is authoritative.";
 +
 +/**
-+ * Resolve whether the provider rewrites the leading system message on the wire, the way pi-ai's
-+ * Responses adapter decides it (`getResponsesToolSupport` in `api/openai-responses-shared.ts`):
-+ * the request head collapses only when the model declares neither mid-conversation system
-+ * messages nor synthetic tool search. Both flags resolve `?? false` in the adapters (see
-+ * `api/openai-responses.ts` and `api/anthropic-messages.ts`). A `supportsToolSearch` model keeps
-+ * its own anchored tool delivery, so demoting its system messages would replace that with an
-+ * all-top-level tool list.
++ * Resolve whether the provider rewrites the leading system message on the wire. This mirrors
++ * pi-ai's Responses adapter, which decides the collapse from that one flag and nothing else:
++ * `resolveTranscript(context, getCompat(model).supportsMidConvoSystemMessages)` in
++ * `api/openai-responses.ts`, with `getCompat` resolving it `?? false`. So the head collapses
++ * exactly when the model does not declare `supportsMidConvoSystemMessages: true`.
++ *
++ * Accepted secondary effect: a model with anchored tool delivery (`supportsToolSearch: true`)
++ * also collapses its head and is therefore demoted too. Demoting drops the later system messages
++ * that anchor its tool additions, so `resolveTranscriptTools` no longer sees them and delivers
++ * the full current tool set top-level instead of as anchored `additional_tools` additions. Tool
++ * availability is preserved; the delivery shape is not.
 + */
 +export function resolveCollapsesSystemMessages(model: Model<any>): boolean {
-+	const compat = model.compat as
-+		| { supportsMidConvoSystemMessages?: boolean; supportsToolSearch?: boolean }
-+		| undefined;
-+	const supportsMidConvoSystemMessages = compat?.supportsMidConvoSystemMessages ?? false;
-+	const supportsToolSearch = compat?.supportsToolSearch ?? false;
-+	return !supportsMidConvoSystemMessages && !supportsToolSearch;
++	const compat = model.compat as { supportsMidConvoSystemMessages?: boolean } | undefined;
++	return !(compat?.supportsMidConvoSystemMessages ?? false);
 +}
 +
 +/** The prompt text a system message declares, for recognizing the same head across requests. */

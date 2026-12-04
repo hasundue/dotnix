@@ -5,7 +5,9 @@
  * The harness does not reimplement the projection. It imports the *patched* built
  * `dist/core/agent-session.js` (the artifact the patch produces), takes the real
  * `AgentSession` class, installs only `_installSystemDemotionProjection` on a bare session
- * object, and drives it through `agent.transformContext`. The resulting message list is then
+ * object, and drives it through `agent.transformContext`. Because that setup bypasses the
+ * constructor, the constructor wiring itself is asserted textually against the same built
+ * artifact (section 6). The resulting message list is then
  * resolved with the real `@earendil-works/pi-ai` transcript helpers — the same
  * `resolveTranscript` / `collapseSystemMessages` / `resolveTranscriptTools` path the provider
  * adapters use — so the head bytes asserted here are the head bytes a provider would receive.
@@ -90,8 +92,9 @@ assertTrue(
 );
 
 /**
- * A routed request model. `resolveCollapsesSystemMessages` reads only `compat`; the adapters
- * resolve both flags `?? false` (`api/openai-responses.ts`, `api/anthropic-messages.ts`).
+ * A routed request model. `resolveCollapsesSystemMessages` reads only
+ * `compat.supportsMidConvoSystemMessages`, which pi-ai's `getCompat` resolves `?? false`
+ * (`api/openai-responses.ts`); `supportsToolSearch` is not part of the collapse decision.
  */
 function model(compat) {
   return {
@@ -351,12 +354,13 @@ for (const [label, delta] of [
 // 3. Gate: only genuinely collapsing shapes are demoted.
 // ---------------------------------------------------------------------------
 
-// The gate resolves exactly like `getResponsesToolSupport`: a head collapses only without
-// mid-conversation system messages *and* without synthetic tool search.
+// The gate resolves exactly like pi-ai: the head collapses unless the model declares
+// `supportsMidConvoSystemMessages: true`, and `supportsToolSearch` is not consulted
+// (`resolveTranscript(context, getCompat(model).supportsMidConvoSystemMessages)`).
 assertEqual(
   resolveCollapsesSystemMessages(COLLAPSING_MODEL),
   true,
-  "gate (neither flag): the head collapses, so demotion engages",
+  "gate (no mid-convo support declared): the head collapses, so demotion engages",
 );
 assertEqual(
   resolveCollapsesSystemMessages(MID_CONVO_MODEL),
@@ -365,14 +369,13 @@ assertEqual(
 );
 assertEqual(
   resolveCollapsesSystemMessages(TOOL_SEARCH_MODEL),
-  false,
-  "gate (supportsToolSearch: true, mid-convo flag unset): the head does not collapse",
+  true,
+  "gate (supportsToolSearch: true, mid-convo flag unset): the head still collapses, so demotion engages",
 );
 
 const full = transcriptWith(SECTION_DELTA);
 for (const [label, session] of [
   ["supportsMidConvoSystemMessages: true", makeSession({ model: MID_CONVO_MODEL })],
-  ["supportsToolSearch: true (flag unset)", makeSession({ model: TOOL_SEARCH_MODEL })],
   ["request not prepared (undefined)", makeSession({})],
   [
     "forced prompt run",
@@ -382,6 +385,38 @@ for (const [label, session] of [
   const projected = await project(session, full);
   assertEqual(projected, full, `${label}: byte-identical passthrough`);
   console.log(`gate (${label}): passthrough`);
+}
+
+// A tool-search model collapses its head too, so it is demoted. The documented trade-off is
+// pinned here: its anchored additions are lost, but the tool NAME set delivered top-level under
+// the `"additions"` delivery shape is exactly the one the raw transcript resolves.
+{
+  const session = makeSession({ model: TOOL_SEARCH_MODEL });
+  const sessionStart = [
+    structuredClone(SESSION_HEAD),
+    structuredClone(USER_TURN),
+    structuredClone(ASSISTANT_TURN),
+  ];
+  const startProjection = await project(session, sessionStart);
+  const projected = await project(session, full);
+  assertEqual(
+    resolvedHead(projected),
+    resolvedHead(startProjection),
+    "gate (supportsToolSearch: true (flag unset)): the demoted head is frozen",
+  );
+  assertEqual(
+    roles(projected).filter((role) => role === "system").length,
+    1,
+    "gate (supportsToolSearch: true (flag unset)): exactly one system message",
+  );
+  assertEqual(
+    resolveTranscriptTools(projected, "additions").requestTools.map((tool) => tool.name),
+    resolveTranscriptTools(full, "additions").requestTools.map((tool) => tool.name),
+    "gate (supportsToolSearch: true (flag unset)): the same tool names are still delivered",
+  );
+  console.log(
+    "gate (supportsToolSearch: true (flag unset)): demoted (head frozen, same tool names delivered top-level)",
+  );
 }
 
 // No system message at all: never inject one.
@@ -449,9 +484,30 @@ for (const [label, session] of [
 }
 
 // ---------------------------------------------------------------------------
-// 6. The prepared-request wiring exists in the patch (the harness cannot run prepareRequest).
+// 6. Wiring (textual, because the harness builds its own session object).
 // ---------------------------------------------------------------------------
 
+// The constructor must install the projection. This case exists because the bare session above
+// calls `_installSystemDemotionProjection()` itself: without this check, deleting the constructor
+// call leaves every behavioural case green even though the projection never runs in production.
+{
+  const artifact = readFileSync(args.agentSession, "utf8");
+  const classStart = artifact.indexOf("class AgentSession");
+  assertTrue(classStart >= 0, "artifact: no AgentSession class");
+  const constructorStart = artifact.indexOf("constructor(config)", classStart);
+  assertTrue(constructorStart >= 0, "artifact: no AgentSession constructor");
+  const bodyStart = artifact.indexOf("{", constructorStart);
+  const regionEnd = artifact.indexOf("_buildRuntime(", bodyStart);
+  assertTrue(regionEnd > bodyStart, "artifact: constructor region end not found");
+  const constructorRegion = artifact.slice(bodyStart, regionEnd);
+  assertTrue(
+    constructorRegion.includes("this._installSystemDemotionProjection();"),
+    `${args.agentSession}: the constructor does not call this._installSystemDemotionProjection(); the projection is never installed at runtime`,
+  );
+  console.log("wiring: the built constructor installs the system demotion projection");
+}
+
+// The prepared-request wiring is textual too (the harness cannot run prepareRequest).
 {
   const patch = readFileSync(resolve(REPO, "patches/pi-system-demotion.patch"), "utf8");
   const stashes =
@@ -461,7 +517,7 @@ for (const [label, session] of [
     2,
     "patch: prepareRequest stashes the compat at both routed-model returns",
   );
-  console.log("wiring: the patch stashes the final model's support at both prepareRequest returns");
+  console.log("wiring: the patch stashes the collapse decision at both prepareRequest returns");
 }
 
 console.log("\nOK: all pi-system-demotion assertions passed");
