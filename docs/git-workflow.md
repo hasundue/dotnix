@@ -8,8 +8,11 @@ mechanics specific to dotnix. Follow every approval gate in the skill.
 ## Merging
 
 Per `AGENTS.md`, merge from the primary checkout. Move there with
-`herdr_worktree_move` (`branch: "main"`); a Manager stays in the primary
-checkout and does not move.
+`herdr_worktree_move` (`branch: "main"`).
+
+This section is the mechanics for a session that worked in a linked worktree. A
+Manager finalizing an assigned branch follows its own role instructions instead
+of the `wt merge` step below; the archive rules at the end still apply.
 
 Before merging, inspect the branch and propose a plan to the user. The plan
 names the `main`-commit grouping, the scope and body of each commit, and the
@@ -28,21 +31,16 @@ Before integrating, confirm the `AGENTS.md` preconditions: a clean source
 worktree and a branch at the validated tip. Squash only when the approved plan
 says so.
 
-Integrate the accepted branch into `main`:
+Integrate the accepted branch into `main` by running `wt merge --branch
+<branch>`. dotnix sets `merge.commit = false` and `merge.squash = false` in
+`configs/home/worktrunk/default.nix`, so integration neither commits
+uncommitted changes nor squashes, and worktrunk removes the source worktree and
+its local branch.
 
-- Ordinary Lead: run `wt merge --branch <branch>`. Worktrunk removes the source
-  worktree and local branch by default (`merge.remove` and
-  `remove.delete-branch`); `--no-remove` keeps both. dotnix sets
-  `merge.commit = false` and `merge.squash = false` in
-  `configs/home/worktrunk/default.nix`, so it neither commits uncommitted
-  changes nor squashes.
-- Manager: call `integrate_branch` with the accepted full commit SHA. It
-  fast-forwards or, with explicit authorization, creates a clean divergent
-  merge commit. It removes the assigned checkout and retires the assignment,
-  but leaves the Git branch.
-
-Both leave the source remote branch untouched, so it becomes the checkpoint
-archive. Rebased commits are never pushed, so the archive is not the merged
+The integration leaves the source remote branch untouched, so it becomes the
+checkpoint archive. Unlike `wt merge`, a Manager's integration leaves the local
+Git branch in place; deleting a leftover local branch is a separate cleanup
+decision. Rebased commits are never pushed, so the archive is not the merged
 result; start new work from `main`. Pruning archived remote branches is defined
 in `.github/workflows/archive-cleanup.yml`.
 
