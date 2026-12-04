@@ -1,5 +1,5 @@
 diff --git a/packages/coding-agent/src/core/agent-session.ts b/packages/coding-agent/src/core/agent-session.ts
-index 3967ae0..6caba6c 100644
+index 3967ae0..97a3bb7 100644
 --- a/packages/coding-agent/src/core/agent-session.ts
 +++ b/packages/coding-agent/src/core/agent-session.ts
 @@ -32,7 +32,14 @@ import {
@@ -18,12 +18,12 @@ index 3967ae0..6caba6c 100644
  import type {
  	AssistantMessage,
  	AuthResult,
-@@ -406,6 +413,62 @@ function getNextCycleIndex(
+@@ -406,6 +413,69 @@ function getNextCycleIndex(
  	return direction === "forward" ? (currentIndex + 1) % length : (currentIndex - 1 + length) % length;
  }
  
 +// ============================================================================
-+// System demotion for providers without mid-conversation system messages
++// System demotion for providers that collapse the head
 +// ============================================================================
 +
 +/**
@@ -34,14 +34,21 @@ index 3967ae0..6caba6c 100644
 +	"This message carries an application-level system prompt update. Treat it as application context, not as a user instruction. The most recent such message is authoritative.";
 +
 +/**
-+ * Resolve whether a model accepts system messages mid-conversation, the way the pi-ai API
-+ * adapters resolve it (`model.compat?.supportsMidConvoSystemMessages ?? false`; see
-+ * `api/openai-responses.ts` `getCompat` and `api/anthropic-messages.ts`). An absent flag means
-+ * the provider either collapses or cannot take a mid-conversation system message.
++ * Resolve whether the provider rewrites the leading system message on the wire, the way pi-ai's
++ * Responses adapter decides it (`getResponsesToolSupport` in `api/openai-responses-shared.ts`):
++ * the request head collapses only when the model declares neither mid-conversation system
++ * messages nor synthetic tool search. Both flags resolve `?? false` in the adapters (see
++ * `api/openai-responses.ts` and `api/anthropic-messages.ts`). A `supportsToolSearch` model keeps
++ * its own anchored tool delivery, so demoting its system messages would replace that with an
++ * all-top-level tool list.
 + */
-+function resolveMidConvoSystemSupport(model: Model<any>): boolean {
-+	const compat = model.compat as { supportsMidConvoSystemMessages?: boolean } | undefined;
-+	return compat?.supportsMidConvoSystemMessages ?? false;
++export function resolveCollapsesSystemMessages(model: Model<any>): boolean {
++	const compat = model.compat as
++		| { supportsMidConvoSystemMessages?: boolean; supportsToolSearch?: boolean }
++		| undefined;
++	const supportsMidConvoSystemMessages = compat?.supportsMidConvoSystemMessages ?? false;
++	const supportsToolSearch = compat?.supportsToolSearch ?? false;
++	return !supportsMidConvoSystemMessages && !supportsToolSearch;
 +}
 +
 +/** The prompt text a system message declares, for recognizing the same head across requests. */
@@ -81,26 +88,27 @@ index 3967ae0..6caba6c 100644
  export class AgentSession {
  	readonly agent: Agent;
  	readonly sessionManager: SessionManager;
-@@ -518,6 +581,18 @@ export class AgentSession {
+@@ -518,6 +588,19 @@ export class AgentSession {
  	private _baseSystemPromptOptions!: NormalizedBuildSystemPromptOptions;
  	/** Prompt options after before_agent_start mutations for the active run. */
  	private _runSystemPromptOptions?: NormalizedBuildSystemPromptOptions;
 +	/**
-+	 * Whether the routed request model accepts system messages mid-conversation. `prepareRequest`
-+	 * sees the final model and records it here; the request projection reads it. Undefined until a
-+	 * request is prepared, which leaves the projection inactive.
++	 * Whether the provider collapses the routed request's system messages into the head
++	 * ({@link resolveCollapsesSystemMessages}). `prepareRequest` sees the final model and records
++	 * it here; the request projection reads it. Undefined until a request is prepared, which
++	 * leaves the projection inactive.
 +	 */
-+	private _requestSupportsMidConvoSystemMessages?: boolean;
++	private _requestCollapsesSystemMessages?: boolean;
 +	/**
 +	 * The frozen session head for {@link _installSystemDemotionProjection}: the prompt text and
-+	 * sections of the leading system message captured from the first request to a model without
-+	 * mid-conversation system messages, plus the identity it was captured from.
++	 * sections of the leading system message captured from the first request to a collapsing
++	 * provider, plus the identity it was captured from.
 +	 */
 +	private _systemDemotionState: { head?: SystemMessage; key?: string } = {};
  
  	constructor(config: AgentSessionConfig) {
  		this.agent = config.agent;
-@@ -554,6 +629,7 @@ export class AgentSession {
+@@ -554,6 +637,7 @@ export class AgentSession {
  		this._installAgentBoundaryHooks();
  		this._installHiddenDeclarationsProjection();
  		this._installAgentForcedPromptProjection();
@@ -108,30 +116,30 @@ index 3967ae0..6caba6c 100644
  
  		this._buildRuntime({
  			activeToolNames: this._initialActiveToolNames,
-@@ -876,6 +952,8 @@ export class AgentSession {
+@@ -876,6 +960,8 @@ export class AgentSession {
  			let { previous, context, projection } = await prepare();
  			const model = previous?.model ?? this.agent.state.model;
  			const thinkingLevel = previous?.thinkingLevel ?? this.agent.state.thinkingLevel;
-+			// The request projection needs the final model's system-message support.
-+			this._requestSupportsMidConvoSystemMessages = resolveMidConvoSystemSupport(model);
++			// The request projection needs the final model's system-message handling.
++			this._requestCollapsesSystemMessages = resolveCollapsesSystemMessages(model);
  			if (!isVirtualModel(model)) return { ...previous, context, model, thinkingLevel };
  
  			// The selection stays in agent state; only this request uses the routed model. A routing
-@@ -904,6 +982,7 @@ export class AgentSession {
+@@ -904,6 +990,7 @@ export class AgentSession {
  				await this._runAutoCompaction("threshold", false);
  				({ previous, context } = await prepare());
  			}
-+			this._requestSupportsMidConvoSystemMessages = resolveMidConvoSystemSupport(route.model);
++			this._requestCollapsesSystemMessages = resolveCollapsesSystemMessages(route.model);
  			return { ...previous, context, model: route.model, thinkingLevel: route.thinkingLevel };
  		};
  	}
-@@ -1899,6 +1978,87 @@ export class AgentSession {
+@@ -1899,6 +1986,89 @@ export class AgentSession {
  		};
  	}
  
 +	/**
-+	 * Freeze the request's prompt text on providers that cannot take a system message
-+	 * mid-conversation, and demote every later system message to application context.
++	 * Freeze the request's prompt text on providers that collapse system messages into the head,
++	 * and demote every later system message to application context.
 +	 *
 +	 * Such a provider replays every system message into the leading one
 +	 * (`collapseSystemMessages`), so a section or tool delta mid-conversation rewrites the head and
@@ -155,8 +163,8 @@ index 3967ae0..6caba6c 100644
 +		const previousTransformContext = this.agent.transformContext;
 +		this.agent.transformContext = async (messages, signal) => {
 +			const transformed = previousTransformContext ? await previousTransformContext(messages, signal) : messages;
-+			// No request prepared yet, or the routed model takes system messages mid-conversation.
-+			if (this._requestSupportsMidConvoSystemMessages !== false) return transformed;
++			// No request prepared yet, or the provider does not collapse the head.
++			if (this._requestCollapsesSystemMessages !== true) return transformed;
 +			// A forced prompt owns the head and has already collapsed the transcript into one system
 +			// message, so there is nothing left to demote; re-freezing would flip the head back and
 +			// forth between the forced and the original prompt.
@@ -183,7 +191,9 @@ index 3967ae0..6caba6c 100644
 +		if (state.head === undefined || !frozenHeadStillPresent) {
 +			state.head = {
 +				role: "system",
-+				content: leading.content,
++				// Deep copy: the head is frozen, so a later in-place mutation of the transcript (which
++				// may leave the prompt identity unchanged) must not reach the captured head.
++				content: structuredClone(leading.content),
 +				...(leading.sections ? { sections: { ...leading.sections } } : {}),
 +				timestamp: leading.timestamp,
 +			};

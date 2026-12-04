@@ -75,7 +75,7 @@ const { getCurrentTools, resolveTranscript, resolveTranscriptTools } = transcrip
 const { getSystemMessageText } = text;
 
 // The patched artifact.
-const { AgentSession } = await import(args.agentSession);
+const { AgentSession, resolveCollapsesSystemMessages } = await import(args.agentSession);
 assertTrue(
   typeof AgentSession?.prototype?._installSystemDemotionProjection === "function",
   `${args.agentSession} has no _installSystemDemotionProjection; pass a patched build (the installed store package is unpatched)`,
@@ -84,12 +84,34 @@ assertTrue(
   typeof AgentSession?.prototype?._demoteSystemMessages === "function",
   `${args.agentSession} has no _demoteSystemMessages`,
 );
+assertTrue(
+  typeof resolveCollapsesSystemMessages === "function",
+  `${args.agentSession} has no resolveCollapsesSystemMessages`,
+);
+
+/**
+ * A routed request model. `resolveCollapsesSystemMessages` reads only `compat`; the adapters
+ * resolve both flags `?? false` (`api/openai-responses.ts`, `api/anthropic-messages.ts`).
+ */
+function model(compat) {
+  return {
+    provider: "opencode-go",
+    api: "openai-responses",
+    id: "muse-spark-1.3-contributor",
+    compat,
+  };
+}
+
+const COLLAPSING_MODEL = model({});
+const TOOL_SEARCH_MODEL = model({ supportsToolSearch: true });
+const MID_CONVO_MODEL = model({ supportsMidConvoSystemMessages: true });
 
 /** A bare session carrying only the state the projection touches. */
-function makeSession({ supportsMidConvoSystemMessages, forceSystemPrompt } = {}) {
+function makeSession({ model: requestModel, forceSystemPrompt } = {}) {
   const session = Object.create(AgentSession.prototype);
   session.agent = { transformContext: undefined };
-  session._requestSupportsMidConvoSystemMessages = supportsMidConvoSystemMessages;
+  session._requestCollapsesSystemMessages =
+    requestModel === undefined ? undefined : resolveCollapsesSystemMessages(requestModel);
   session._systemDemotionState = {};
   session._runSystemPromptOptions =
     forceSystemPrompt === undefined ? undefined : { forceSystemPrompt };
@@ -244,7 +266,7 @@ for (const [label, delta] of [
   ["section delta", SECTION_DELTA],
   ["tool delta", TOOL_DELTA],
 ]) {
-  const session = makeSession({ supportsMidConvoSystemMessages: false });
+  const session = makeSession({ model: COLLAPSING_MODEL });
   const sessionStart = [
     structuredClone(SESSION_HEAD),
     structuredClone(USER_TURN),
@@ -326,19 +348,37 @@ for (const [label, delta] of [
 }
 
 // ---------------------------------------------------------------------------
-// 3. Gate: supporting models, no prepared request, and forced prompts pass through.
+// 3. Gate: only genuinely collapsing shapes are demoted.
 // ---------------------------------------------------------------------------
 
+// The gate resolves exactly like `getResponsesToolSupport`: a head collapses only without
+// mid-conversation system messages *and* without synthetic tool search.
+assertEqual(
+  resolveCollapsesSystemMessages(COLLAPSING_MODEL),
+  true,
+  "gate (neither flag): the head collapses, so demotion engages",
+);
+assertEqual(
+  resolveCollapsesSystemMessages(MID_CONVO_MODEL),
+  false,
+  "gate (supportsMidConvoSystemMessages: true): the head does not collapse",
+);
+assertEqual(
+  resolveCollapsesSystemMessages(TOOL_SEARCH_MODEL),
+  false,
+  "gate (supportsToolSearch: true, mid-convo flag unset): the head does not collapse",
+);
+
 const full = transcriptWith(SECTION_DELTA);
-for (const [label, options] of [
-  ["supportsMidConvoSystemMessages: true", { supportsMidConvoSystemMessages: true }],
-  ["request not prepared (undefined)", { supportsMidConvoSystemMessages: undefined }],
+for (const [label, session] of [
+  ["supportsMidConvoSystemMessages: true", makeSession({ model: MID_CONVO_MODEL })],
+  ["supportsToolSearch: true (flag unset)", makeSession({ model: TOOL_SEARCH_MODEL })],
+  ["request not prepared (undefined)", makeSession({})],
   [
     "forced prompt run",
-    { supportsMidConvoSystemMessages: false, forceSystemPrompt: "Forced prompt." },
+    makeSession({ model: COLLAPSING_MODEL, forceSystemPrompt: "Forced prompt." }),
   ],
 ]) {
-  const session = makeSession(options);
   const projected = await project(session, full);
   assertEqual(projected, full, `${label}: byte-identical passthrough`);
   console.log(`gate (${label}): passthrough`);
@@ -346,7 +386,7 @@ for (const [label, options] of [
 
 // No system message at all: never inject one.
 {
-  const session = makeSession({ supportsMidConvoSystemMessages: false });
+  const session = makeSession({ model: COLLAPSING_MODEL });
   const withoutSystem = [structuredClone(USER_TURN), structuredClone(AFTER_DELTA_USER)];
   const projected = await project(session, withoutSystem);
   assertEqual(projected, withoutSystem, "no system message: unchanged request");
@@ -354,11 +394,40 @@ for (const [label, options] of [
 }
 
 // ---------------------------------------------------------------------------
-// 4. New leading head (compaction / rewind / fork) is adopted, not duplicated.
+// 4. Aliasing: the frozen head must not share state with the transcript.
+// ---------------------------------------------------------------------------
+{
+  const session = makeSession({ model: COLLAPSING_MODEL });
+  const head = structuredClone(SESSION_HEAD);
+  head.content = [{ type: "text", text: "You are pi, a coding agent.", textSignature: "original" }];
+  const transcript = [head, structuredClone(USER_TURN), structuredClone(ASSISTANT_TURN)];
+  await project(session, transcript);
+  const frozen = session._systemDemotionState.head;
+  assertTrue(frozen.content !== head.content, "capture: the head content array is copied");
+  assertTrue(frozen.content[0] !== head.content[0], "capture: the head content blocks are copied");
+  // `contentText` ignores `textSignature`, so this in-place mutation keeps the prompt identity: a
+  // shared reference would silently change the frozen head on the next request.
+  head.content[0].textSignature = "mutated";
+  await project(session, transcript);
+  assertEqual(
+    session._systemDemotionState.head.content[0].textSignature,
+    "original",
+    "capture: a transcript mutation does not reach the frozen head",
+  );
+  assertEqual(
+    session._systemDemotionState.head,
+    frozen,
+    "capture: the frozen head is not recaptured",
+  );
+  console.log("capture (aliasing): a transcript mutation cannot corrupt the frozen head");
+}
+
+// ---------------------------------------------------------------------------
+// 5. New leading head (compaction / rewind / fork) is adopted, not duplicated.
 // ---------------------------------------------------------------------------
 
 {
-  const session = makeSession({ supportsMidConvoSystemMessages: false });
+  const session = makeSession({ model: COLLAPSING_MODEL });
   await project(session, transcriptWith(SECTION_DELTA));
   const compactionHead = {
     ...structuredClone(SESSION_HEAD),
@@ -380,14 +449,13 @@ for (const [label, options] of [
 }
 
 // ---------------------------------------------------------------------------
-// 5. The prepared-request wiring exists in the patch (the harness cannot run prepareRequest).
+// 6. The prepared-request wiring exists in the patch (the harness cannot run prepareRequest).
 // ---------------------------------------------------------------------------
 
 {
   const patch = readFileSync(resolve(REPO, "patches/pi-system-demotion.patch"), "utf8");
   const stashes =
-    patch.match(/this\._requestSupportsMidConvoSystemMessages = resolveMidConvoSystemSupport\(/g) ??
-    [];
+    patch.match(/this\._requestCollapsesSystemMessages = resolveCollapsesSystemMessages\(/g) ?? [];
   assertEqual(
     stashes.length,
     2,
