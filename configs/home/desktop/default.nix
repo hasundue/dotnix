@@ -23,6 +23,7 @@
     packages = with pkgs; [
       # apps
       discord
+      herdr-desktop
       google-chrome
       obsidian
       zotero

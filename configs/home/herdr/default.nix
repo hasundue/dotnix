@@ -22,8 +22,6 @@
     };
   };
 
-  home.packages = [ pkgs.herdr-desktop ];
-
   # A raw store path here would change whenever Herdr is rebuilt, which
   # changes Pi's system prompt and costs a prompt-cache miss. The configured
   # path stays stable while Home Manager updates the symlink target.
