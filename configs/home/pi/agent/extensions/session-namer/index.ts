@@ -70,7 +70,7 @@ export default function (pi: ExtensionAPI) {
     if (event.messageType !== "user") return;
     if (ctx.mode === "print" || ctx.mode === "json") return;
     const currentName = pi.getSessionName();
-    if (attempted || currentName !== "") return;
+    if (attempted || currentName) return;
 
     const { request, workflow, task } = splitPrompt(event.prompt, ctx.cwd);
     if (request === "" && task === null) return;
@@ -128,7 +128,7 @@ export default function (pi: ExtensionAPI) {
       const title = normalize(raw);
       // The user may have run `/name` while the request was in flight.
       const currentName = pi.getSessionName();
-      if (title !== null && currentName === "") {
+      if (title !== null && !currentName) {
         pi.setSessionName(title);
       }
     } catch {
