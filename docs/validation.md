@@ -1,13 +1,46 @@
 # Validation
 
-The build commands here leave the running system and user profile unchanged.
-Activation is separate; the user runs it.
+The procedures here leave the running system and user profile unchanged.
+[Activation](docs/activation.md) does not; the user normally runs it.
+
+## Format
+
+Format with `nix fmt`, which uses the flake's formatter without entering a dev
+shell. Check the affected files and fix any readability issue introduced by
+the formatter.
+
+## Evaluate
+
+During a development loop, verify your changes by checking the affected config
+options with `nix eval` instead of a full build:
+
+```bash
+nix eval .#nixosConfigurations.<hostname>.config.<option>.<attr>...
+nix eval .#homeConfigurations."<user>@<hostname>".config.<option>.<attr>...
+```
+
+The output is the config value in Nix notation. Examples:
+
+```bash
+# NixOS: SSH config
+nix eval .#nixosConfigurations.x1carbon.config.services.openssh
+
+# Home Manager: window manager
+nix eval .#homeConfigurations."hasundue@x1carbon".config.wayland.windowManager.niri
+```
+
+Do not pass `--impure` when evaluating this repository's flake; impure runs
+have poor cache reuse here and can exhaust available memory.
 
 ## Build
+
+This is usually the pre-review gate and should be avoided during a development
+loop unless necessary. It can be omitted for trivial changes.
 
 ```sh
 nix run .#nixos-build  # NixOS + home-manager together; leaves ./result
 nix run .#home-build   # Home Manager only; leaves ./result-home
+nix build .#<package>  # Custom package only
 ```
 
 Use `nixos-build` for changes under `configs/hosts/`, `configs/nixos/`, or the
@@ -16,64 +49,16 @@ A change that touches packages needs `nixos-build` instead: standalone Home
 Manager installs packages into its own profile, while the NixOS module uses the
 per-user system profile.
 
-The build apps accept passthrough flags such as `--show-trace`. They pipe output
-through `nom` when stdout is a TTY, and skip it when non-TTY for minimal output.
-`NOM_DISABLE=1` forces raw output even in a TTY; use it only for the commands
-you run yourself in a TTY. Agent bash calls are non-TTY and already skip `nom`.
-Do not add it to commands you ask the user to run, so they keep `nom`'s output.
-
 ## Activation
 
-The agent does not run activation commands by default. Tell the user which
-command to run; run one yourself only when the user explicitly instructs an
-activation.
+This is usually the final gate of work. It is done only immediately before a
+commit or a merge into `main`, and skipped for trivial changes or when it would
+interfere with the user's ongoing work.
 
-### NixOS
+Activation commands (`home-switch`, `nixos-test`, `nixos-switch`, and
+`nixos-boot`) are normally run by the user. The agent does not run them unless
+the user explicitly instructs an activation; in that case follow
+`docs/activation.md`.
 
-These apps wrap `nixos-rebuild` and manage the system profile:
-
-```sh
-nix run .#nixos-test    # Test without making it the default
-nix run .#nixos-switch  # Apply permanently
-nix run .#nixos-boot    # Set the boot entry for next reboot
-```
-
-The user runs them as a normal user: `sudo` is requested only for activation.
-The user may also prefix a command with `sudo` without a second prompt. Never
-request a sudo password or add non-interactive elevation, including when
-explicitly instructed to run one.
-
-### Home Manager
-
-`home-switch` builds and activates without sudo:
-
-```sh
-nix run .#home-switch
-```
-
-It runs `home-manager switch --flake .#<user>@<host>`, the same command the
-`hms` alias uses. Flake arguments such as `--refresh` go straight through to
-Home Manager. On a TTY, `home-switch` sends Nix's `internal-json` log and errors
-through `nom`, while Home Manager's and the activation script's stdout goes to
-`${XDG_CACHE_HOME:-$HOME/.cache}/home-manager/switch.log` and is printed only
-if the switch fails. `NOM_DISABLE=1` keeps the fully raw output; agent bash
-calls are non-TTY and already skip this handling. Do not add `NOM_DISABLE=1`
-to commands you ask the user to run.
-
-The standalone configuration installs packages into the home-manager profile
-rather than the per-user system profile that `useUserPackages` uses, so for a
-change that touches packages rather than config files, use a `nixos-*` command
-instead of `home-switch`. For build-only inspection of such a change, use
-`nixos-build`.
-
-### Verification
-
-After each activation, verify the resulting state as far as possible without
-another activation: use a build-only command or `nix eval`. If the user
-explicitly asks for another activation to check the result, follow the same
-rules above. Do not ask for a sudo password or add non-interactive elevation.
-
-The `nixos-*` activation apps do not use `nom`: their output is raw because the
-status ticker would erase sudo's password prompt.
-
-Do not pass `--impure` to any of these commands; see `AGENTS.md`.
+After each activation, verify the resulting state by inspecting the related
+files or services that are live on the system.
