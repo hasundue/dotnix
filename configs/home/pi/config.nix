@@ -28,15 +28,15 @@
       "down"
       "ctrl+n"
     ];
+    "app.model.cycleForward" = [
+      "shift+ctrl+p"
+    ];
+    "app.model.cycleBackward" = [
+    ];
   };
 
   settings = {
-    defaultTools = [
-      "+grep"
-      "+find"
-      "+ls"
-      "+codemode"
-    ];
+    codemode.mode = "on"; # or "only" to hide the other tools
     # Skills that stay installed but hidden from discovery; a project opts in
     # from its .pi/settings.json:
     #   { "skills": ["~/.pi/agent/skills/pdf-tools", ...] }
@@ -52,13 +52,41 @@
     # Points at this checkout's copy. The live profile consumes the same value
     # through Home Manager, while the `pi` app replaces the store snapshot with the
     # working tree so extension edits need no rebuild.
-    extensions = [ ./agent/extensions ];
-    # Herdsman provides delegation; research goes through ketch, so a
-    # delegated session uses one toolchain.
-    packages = [
-      "npm:pi-herdsman"
-      "git:github.com/1broseidon/ketch"
+    extensions = [
+      "-builtin:llama.cpp"
+      ./agent/extensions/sleep-inhibitor.ts
     ];
+    packages = [
+      {
+        source = "npm:pi-web-access";
+        extensions = [ ];
+        skills = [ ];
+      }
+      {
+        # TODO: use npm:pi-subagents instead once v0.91 is released
+        source = "git:github.com/nicobailon/pi-subagents";
+        skills = [ ];
+        prompts = [ ];
+      }
+    ];
+    subagents = {
+      defaultProvider = "opencode-go";
+      defaultModel = "hy4-flash";
+      defaultThinking = "high";
+      agentOverrides = {
+        "claude-code".disabled = true;
+        "claude-code-writer".disabled = true;
+        "codex-exec".disabled = true;
+        "codex-exec-writer".disabled = true;
+        "cursor-agent".disabled = true;
+        "cursor-agent-writer".disabled = true;
+        researcher.subagentOnlyExtensions = [ "npm:pi-web-access" ];
+        "evidence-auditor".subagentOnlyExtensions = [ "npm:pi-web-access" ];
+        worker.model = "deepseek-v4.1-flash";
+        reviewer.model = "step-5";
+        oracle.model = "step-5";
+      };
+    };
   };
 
   # pi itself plus the PDF toolchain.
