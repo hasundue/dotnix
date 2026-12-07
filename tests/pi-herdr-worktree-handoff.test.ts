@@ -515,10 +515,10 @@ serialTest("handoff args mirror the activated extensions from the runtime locati
     assert.ok(paths.includes(builtin), `missing ${builtin}`);
   }
   for (const relative of [
-    join("extensions", "cwd.ts"),
-    join("extensions", "session-namer.ts"),
-    join("extensions", "sleep-inhibitor.ts"),
-    join("extensions", "worktree-trust.ts"),
+    join("extensions", "cwd", "index.ts"),
+    join("extensions", "session-namer", "index.ts"),
+    join("extensions", "sleep-inhibitor", "index.ts"),
+    join("extensions", "worktree-trust", "index.ts"),
     join("herdr-worktree", "index.ts"),
   ]) {
     assert.ok(

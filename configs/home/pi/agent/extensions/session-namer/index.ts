@@ -21,8 +21,8 @@
 import { uuidv7 } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
-import { clamp, splitPrompt } from "./session-namer/prompt.ts";
-import type { RepositoryTaskSignal } from "./session-namer/task-signal.ts";
+import { clamp, splitPrompt } from "./prompt.ts";
+import type { RepositoryTaskSignal } from "./task-signal.ts";
 
 /**
  * A session name is a label in a list, shown truncated rather than wrapped;

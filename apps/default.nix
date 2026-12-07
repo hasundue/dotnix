@@ -140,7 +140,7 @@ let
       fi
       if [[ -n $source_root ]]; then
         jq --arg path "$agent_source/extensions" --arg store "${../configs/home/pi/agent/extensions}" \
-          '.extensions = [(.extensions // [])[] | if . == $store then $path else . end]' \
+          '.extensions = [(.extensions // [])[] | if startswith($store) then $path + .[($store | length):] else . end]' \
           "$agent_dir/settings.json" > "$agent_dir/settings.json.tmp"
         mv "$agent_dir/settings.json.tmp" "$agent_dir/settings.json"
       fi

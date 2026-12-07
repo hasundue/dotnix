@@ -35,7 +35,7 @@ const {
   decideWorktreeTrust,
   explainWorktreeTrust,
   worktreeInfo,
-} = await import("../configs/home/pi/agent/extensions/worktree-trust.ts");
+} = await import("../configs/home/pi/agent/extensions/worktree-trust/index.ts");
 
 type TrustHandler = (event: { cwd: string }) => Promise<{ trusted: string; remember?: boolean }>;
 

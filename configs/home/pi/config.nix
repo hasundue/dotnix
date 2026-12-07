@@ -54,7 +54,8 @@
     # working tree so extension edits need no rebuild.
     extensions = [
       "-builtin:llama.cpp"
-      ./agent/extensions/sleep-inhibitor.ts
+      ./agent/extensions/session-namer
+      ./agent/extensions/sleep-inhibitor
     ];
     packages = [
       {
