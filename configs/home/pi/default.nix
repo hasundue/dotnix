@@ -29,14 +29,12 @@ in
 
   programs.pi-coding-agent = {
     enable = true;
-    keybindings = piConfig.keybindings;
 
     # Keep settings.json writable: pi rewrites it (/model, changelog), so only
     # the declared keys are merged in.
     mutableSettings = true;
-    settings = piConfig.settings;
-    extraPackages = piConfig.extraPackages;
-  };
+  }
+  // piConfig;
 
   # TEMPORARY: Pi resolves auth.json symlinks before locking, which makes a
   # Nix-store-backed file fail because the store is read-only. Remove this
