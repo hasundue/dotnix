@@ -242,6 +242,8 @@
         # Packages from a pinned nixpkgs revision until nixpkgs catches up.
         temporal = import ./overlays/temporal.nix {
           mcp-nixos = inputs.nixpkgs-mcp-nixos;
+          # nixos-unstable lags master; drop once locked nixpkgs ships >= 1.8.0.
+          pi-coding-agent = inputs.nixpkgs-master;
         };
       };
       packages = forEachSystem (pkgs: {
