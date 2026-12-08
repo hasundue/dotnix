@@ -100,9 +100,27 @@ let
       # Link the user-level files (AGENTS.md, prompts/, models.json, ...) so a
       # trial session reads working-tree edits. settings.json, keybindings.json,
       # auth.json and Herdr's state extension stay trial-owned below.
+      # prompts/ is linked file by file so LICENSE.md stays in the
+      # repository and never becomes a `/LICENSE` command.
       for entry in "$agent_source"/*; do
         name="$(basename "$entry")"
         if [[ $name == extensions ]]; then
+          continue
+        fi
+        if [[ $name == prompts ]]; then
+          mkdir -p "$agent_dir/prompts"
+          for prompt in "$entry"/*; do
+            prompt_name="$(basename "$prompt")"
+            if [[ $prompt_name == LICENSE.md ]]; then
+              continue
+            fi
+            ln -sfnT "$prompt" "$agent_dir/prompts/$prompt_name"
+          done
+          for link in "$agent_dir/prompts"/*; do
+            if [[ -L $link && ! -e $link ]]; then
+              rm -f "$link"
+            fi
+          done
           continue
         fi
         ln -sfnT "$entry" "$agent_dir/$name"
