@@ -85,11 +85,20 @@
         "codex-exec-writer".disabled = true;
         "cursor-agent".disabled = true;
         "cursor-agent-writer".disabled = true;
-        researcher.subagentOnlyExtensions = [ "npm:pi-web-access" ];
+        # Override the default thinking of the bundled scout and researcher.
+        scout.thinking = "high";
+        researcher = {
+          thinking = "high";
+          subagentOnlyExtensions = [ "npm:pi-web-access" ];
+        };
+        # The other agents do not have default thinking values.
         "evidence-auditor".subagentOnlyExtensions = [ "npm:pi-web-access" ];
         worker.model = "deepseek-v4.1-flash";
-        reviewer.model = "step-5";
-        oracle.model = "step-5";
+        reviewer = {
+          model = "muse-spark-1.3-contributor";
+          thinking = "xhigh";
+        };
+        oracle.model = "minimax-m4";
       };
     };
   };
