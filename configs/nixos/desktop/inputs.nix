@@ -15,4 +15,11 @@
      ID_INPUT_TRACKBALL=1
      ID_INPUT=1
   '';
+
+  # Stable TH80 device paths survive Bluetooth reconnects: the kernel event
+  # number shifts on every reconnect, so match the keyboard interface by
+  # name. The mouse and consumer-control nodes are left alone.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="TH80 V2 BT1 Keyboard", SYMLINK+="input/by-id/th80-bluetooth-keyboard"
+  '';
 }
