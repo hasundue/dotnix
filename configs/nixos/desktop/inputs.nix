@@ -15,10 +15,4 @@
      ID_INPUT_TRACKBALL=1
      ID_INPUT=1
   '';
-
-  # Stable RK61 device paths survive USB/Bluetooth reconnects.
-  services.udev.extraRules = ''
-    ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="BT5.0 KB Keyboard", SYMLINK+="input/by-id/rk61-bluetooth-keyboard"
-    ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="SINO WEALTH Gaming KB ", SYMLINK+="input/by-id/rk61-usb-keyboard"
-  '';
 }
