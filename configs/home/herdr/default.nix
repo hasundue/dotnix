@@ -25,11 +25,14 @@
   # A raw store path here would change whenever Herdr is rebuilt, which
   # changes Pi's system prompt and costs a prompt-cache miss. The configured
   # path stays stable while Home Manager updates the symlink target.
-  programs.pi-coding-agent.settings.skills = [
-    "${config.xdg.dataHome}/herdr/skills/herdr"
-  ];
   xdg.dataFile."herdr/skills/herdr".source = "${pkgs.herdr}/share/skills/herdr/herdr";
+  # programs.pi-coding-agent.settings.skills = [
+  #   "${config.xdg.dataHome}/herdr/skills/herdr"
+  # ];
 
+  # programs.pi-coding-agent.settings.skills = [
+  #   "${config.xdg.dataHome}/herdr/skills/herdr"
+  # ];
   # The extension needs its canonical path for `herdr integration status`.
   home.file.".pi/agent/extensions/herdr-agent-state.ts".source =
     "${pkgs.herdr}/share/herdr/integrations/pi/herdr-agent-state.ts";

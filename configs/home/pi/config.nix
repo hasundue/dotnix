@@ -42,12 +42,16 @@
     #   { "skills": ["~/.pi/agent/skills/pdf-tools", ...] }
     # Patterns resolve from the agent directory (~/.pi/agent).
     skills = [
+      # Self-teaching sub-agent will own this
+      "-skills/agent-skills"
       # Verifying something on screen is a per-task decision, so it is opt-in
       # instead of part of every session.
       "-skills/niri"
       # Research only: nothing needs them until a project reads papers.
       "-skills/pdf-tools"
       "-skills/zotero-pdf"
+      # Abandoned
+      "-skills/skiff"
     ];
     # Points at this checkout's copy. The live profile consumes the same value
     # through Home Manager, while the `pi` app replaces the store snapshot with the
