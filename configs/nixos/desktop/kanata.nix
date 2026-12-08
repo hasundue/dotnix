@@ -36,8 +36,11 @@ let
         spc)
 
       (deflayermap (default-layer)
+        ;; Plain Ctrl: a Caps tap must never emit henkan (see inputs.nix).
         caps lctl
-        lctl lctl
+        ;; Left Ctrl is spare and dedicated to IME through fcitx5 Henkan.
+        ;; Real Ctrl stays on Caps and right Ctrl.
+        lctl henkan
         rctl rctl
         spc  spc
       )
