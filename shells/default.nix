@@ -11,6 +11,7 @@ let
   };
   treefmt = treefmt-nix.lib.mkWrapper pkgs {
     projectRootFile = "flake.nix";
+    settings.excludes = [ "configs/home/pi/agent/prompts/*" ];
     programs = {
       dprint = {
         enable = true;
