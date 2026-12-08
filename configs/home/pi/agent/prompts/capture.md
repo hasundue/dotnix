@@ -7,7 +7,7 @@ $@
 
 First, launch focused context-gathering subagents.
 
-Use one or more of the `researcher`, `scout`, and `delegate` subagents:
+Use one or more of the `scout`, `delegate`, and `researcher` subagents:
 
 - Use `scout` to gather local codebase context, identify existing implementation patterns and repository constraints, and locate files that would be affected.
 - Use `delegate` to inspect `--help` output and `man` pages for the relevant tools or run local probes with `bash`.

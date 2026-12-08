@@ -18,9 +18,6 @@ Ask each subagent to return concise findings supported by evidence:
 - file paths and line ranges for local findings
 - source links for external findings
 - confidence level and remaining gaps
-- recommended next step or implications for decisions
-
-Do not ask subagents to edit files. This is a research-only pass unless I explicitly request implementation.
 
 When an agent reports new findings, summarize them briefly. Based on the updated understanding, consider redirecting the other agents to work more efficiently or wrapping up their tasks.
 
