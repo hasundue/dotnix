@@ -5,23 +5,23 @@ argument-hint: "<target>"
 
 $@
 
-Launch parallel research subagents to build a grounded answer.
+Launch research subagents in parallel to build a well-supported answer.
 
-Use one of, or a combination of researcher, scout, and delegate subagents:
+Use one or more of the `researcher`, `scout`, and `delegate` subagents:
 
-- Use `researcher` for web, docs, standards, ecosystem, recent changes, benchmarks, and primary-source evidence.
-- Use `scout` for local codebase context, existing implementation patterns, repo constraints, and files that would be affected.
-- Use `delegate` for `--help` output and `man` pages for the tools involved, or any local probe relying on `bash`.
+- Use `researcher` for external documentation, standards, ecosystem information, recent developments, benchmarks, and primary-source evidence.
+- Use `scout` to gather local codebase context, identify existing implementation patterns and repository constraints, and locate files that would be affected.
+- Use `delegate` to inspect `--help` output and `man` pages for the relevant tools or run local probes with `bash`.
 
-Ask each subagent to return concise findings with evidence:
+Ask each subagent to return concise findings supported by evidence:
 
 - file paths and line ranges for local findings
 - source links for external findings
-- confidence level and gaps
-- recommended next step or decision implication
+- confidence level and remaining gaps
+- recommended next step or implications for decisions
 
-Do not ask subagents to edit files. This is a research pass only unless I explicitly ask for implementation.
+Do not ask subagents to edit files. This is a research-only pass unless I explicitly request implementation.
 
-Whenever one of the agents reports new findings, report them briefly, and consider steering the other agents to make their work more efficient or winded up, based on the updated understanding.
+When an agent reports new findings, summarize them briefly. Based on the updated understanding, consider redirecting the other agents to work more efficiently or wrapping up their tasks.
 
-If findings disagree, call out the disagreement instead of smoothing it over.
+If findings disagree, highlight the disagreement rather than smoothing it over.

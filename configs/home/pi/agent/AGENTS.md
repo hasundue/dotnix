@@ -17,7 +17,7 @@ looks unclear or mistaken before acting on it.
   language of the instructions.
 - Keep communication with delegated agents in English, regardless of the
   language used in the conversation with the user.
-- Write git-managed files, commit messages and bodies in English.
+- Write git-managed files, commit messages, and commit bodies in English.
 
 ### Japanese
 
