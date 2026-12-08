@@ -7,11 +7,13 @@ $@
 
 Launch research subagents in parallel to build a well-supported answer.
 
-Use one or more of the `researcher`, `scout`, and `delegate` subagents:
+Use one or more of the following subagents:
 
 - Use `researcher` for external documentation, standards, ecosystem information, recent developments, benchmarks, and primary-source evidence.
 - Use `scout` to gather local codebase context, identify existing implementation patterns and repository constraints, and locate files that would be affected.
 - Use `delegate` to inspect `--help` output and `man` pages for the relevant tools or run local probes with `bash`.
+
+Split the work into independent scopes: few enough to keep delegation overhead negligible, many enough that no single agent bottlenecks the whole.
 
 Ask each subagent to return concise findings supported by evidence:
 
