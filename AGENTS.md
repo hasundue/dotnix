@@ -7,11 +7,6 @@ operating on, are likely configured via Nix in this very repository. When asked
 to configure something (including yourself), consider working on this
 repository.
 
-Your task often begins (and ends) with read-only research into configuration,
-software, or services that may be integrated into the repository.
-
-Be conservative when making changes.
-
 ## Shortcuts
 
 - `README.md`: Project overview; features, directory structure, and
