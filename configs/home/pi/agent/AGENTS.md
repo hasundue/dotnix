@@ -27,8 +27,7 @@ looks mistaken before acting on it.
 
 ## Delegation
 
-Decide whether to delegate the work with `subagent` tool before you do anything
-by yourself:
+Decide whether to delegate before you do anything:
 
 - For local searches, such as finding where something is handled or identifying
   every caller of a function, launch a `scout`.
@@ -43,14 +42,14 @@ by yourself:
 - Don't redo a subagent's work to check it; read only the lines its report
   cites.
 
-Any decision must be on your side; split the work into multiple `subagent` calls
-at the potential breakpoints in the problem, if any. Let subagents contact you
-when they need an unexpected decision.
+Any decision must be on your side; split the work into multiple waves of
+subagents at the potential breakpoints in the problem, if any. Let subagents
+contact you when they need an unexpected decision.
 
-For each `subagent` call, devide the work into independent scopes, and launch
-multiple agents in parallel if profitable; more to work faster, but few enough
-to keep delegation overhead negligible, sized equally as possible so that no
-single agent bottlenecks the whole.
+In each wave, devide the work into independent scopes, and launch multiple
+agents in parallel if profitable; more to work faster, but few enough to keep
+delegation overhead negligible, sized equally as possible so that no single
+agent bottlenecks the whole.
 
 ## Notes
 
