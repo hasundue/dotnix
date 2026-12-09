@@ -5,9 +5,7 @@ argument-hint: "<words to describe the problem...>"
 
 $@
 
-First, launch focused context-gathering subagents in parallel.
-
-Use one or more of the following subagents:
+First, launch focused context-gathering subagents in parallel. Use one or more of the followings:
 
 - Use `scout` to gather local codebase context, identify existing implementation patterns and repository constraints, and locate files that would be affected.
 - Use `delegate` to inspect `--help` output and `man` pages for the relevant tools or run local probes with `bash`.

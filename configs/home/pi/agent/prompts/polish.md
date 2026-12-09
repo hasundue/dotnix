@@ -1,6 +1,6 @@
 ---
 description: Revise a document
-argument-hint: "[path(s) or natural language description of the document to polish...]"
+argument-hint: "[words to describe the target...]"
 ---
 
-Fix any linguistic errors in $@, and improve overall fluency, assuming the author is not a native speaker of the language.
+Fix any linguistic errors in ${@:-uncommitted changes}, and improve overall fluency, assuming the author is not a native speaker of the language. Do not need other files. If you need more context, use `scout` subagent.
