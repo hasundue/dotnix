@@ -62,17 +62,8 @@
       ./agent/extensions/sleep-inhibitor
     ];
     packages = [
-      {
-        source = "npm:pi-web-access";
-        extensions = [ ];
-        skills = [ ];
-      }
-      {
-        # TODO: use npm:pi-subagents instead once v0.91 is released
-        source = "git:github.com/nicobailon/pi-subagents";
-        skills = [ ];
-        prompts = [ ];
-      }
+      "npm:pi-web-access"
+      "npm:@agwab/pi-subagent"
     ];
     subagents = {
       defaultProvider = "opencode-go";
