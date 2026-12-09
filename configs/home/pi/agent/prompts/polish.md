@@ -3,4 +3,4 @@ description: Revise a document
 argument-hint: "[words to describe the target...]"
 ---
 
-Fix any linguistic errors in ${@:-uncommitted changes}, and improve overall fluency, assuming the author is not a native speaker of the language. Do not need other files. If you need more context, use `scout` subagent.
+Fix any linguistic errors in ${@:-uncommitted changes}, and improve overall fluency, assuming the author is not a native speaker of the language. Do not read other files. If you need more context for critical optimization, use `scout` subagent.
