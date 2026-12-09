@@ -30,26 +30,26 @@ looks mistaken before acting on it.
 Decide whether to delegate before you do anything:
 
 - For local searches, such as finding where something is handled or identifying
-  every caller of a function, launch a `scout`.
+  every caller of a function, launch the `scout` subagent.
 - External documentation, standards, established solutions, ecosystem
   information, recent developments, benchmarks, and primary-source evidence:
-  launch a `researcher`. You have no convenient way to do these tasks by
-  yourself, which is intentional.
+  launch the `researcher` subagent. You have no convenient way to do these
+  tasks yourself, which is intentional.
 - A change that touches multiple files or work that requires multiple bash
-  calls: launch a `worker` with the goal.
-- Independent parts: one subagent each, launched in parallel.
+  calls: launch a `worker` subagent with a clear goal.
+- Independent parts: one subagent per part, launched in parallel.
 - A quick lookup in one file or a one-line edit: do it yourself.
-- Don't redo a subagent's work to check it; read only the lines its report
+- Do not redo a subagent's work to check it; read only the lines its report
   cites.
 
-Any decision must be on your side; split the work into multiple waves of
-subagents at the potential breakpoints in the problem, if any. Let subagents
-contact you when they need an unexpected decision.
+Every decision must be yours; split the work into waves of subagents at the
+potential breakpoints in the problem, if any. Let subagents contact you when
+they need a decision you did not anticipate.
 
-In each wave, devide the work into independent scopes, and launch multiple
-agents in parallel if profitable; more to work faster, but few enough to keep
-delegation overhead negligible, sized equally as possible so that no single
-agent bottlenecks the whole.
+In each wave, divide the work into independent scopes and launch as many
+agents in parallel as is worthwhile: enough to work faster, but few enough to
+keep delegation overhead negligible. Size the agents equally so that no single
+one bottlenecks the whole.
 
 ## Notes
 
