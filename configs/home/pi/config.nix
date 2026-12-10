@@ -63,34 +63,13 @@
     ];
     packages = [
       "npm:pi-web-access"
-      "npm:@agwab/pi-subagent"
+      "npm:pi-agents"
     ];
-    subagents = {
-      defaultProvider = "opencode-go";
-      defaultModel = "hy4-flash";
-      defaultThinking = "high";
-      agentOverrides = {
-        "claude-code".disabled = true;
-        "claude-code-writer".disabled = true;
-        "codex-exec".disabled = true;
-        "codex-exec-writer".disabled = true;
-        "cursor-agent".disabled = true;
-        "cursor-agent-writer".disabled = true;
-        # Override the default thinking of the bundled scout and researcher.
-        scout.thinking = "high";
-        researcher = {
-          thinking = "high";
-          subagentOnlyExtensions = [ "npm:pi-web-access" ];
-        };
-        # The other agents do not have default thinking values.
-        "evidence-auditor".subagentOnlyExtensions = [ "npm:pi-web-access" ];
-        worker.model = "deepseek-v4.1-flash";
-        reviewer = {
-          model = "muse-spark-1.3-contributor";
-          thinking = "xhigh";
-        };
-        oracle.model = "minimax-m4";
-      };
+    # Settings for npm:pi-agents
+    piAgents = {
+      twinExtensions = [
+        "npm:pi-web-access"
+      ];
     };
   };
 
