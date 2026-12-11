@@ -12,7 +12,6 @@
       pipeToNom = "&| nom --json";
     in
     rec {
-      hc = "hydra-check --short --channel nixos-unstable";
       hms = "home-manager ${opts} switch --flake . ${pipeToNom}";
       nd = "nom develop";
       nf = "nix flake";
