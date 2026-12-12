@@ -26,7 +26,6 @@
     ./ketch.nix
     ./syncthing.nix
     ./gh.nix
-    ./herdr
     ./lazygit.nix
     ./mcp.nix
     ./neovim.nix
