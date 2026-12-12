@@ -19,6 +19,8 @@ looks unclear or mistaken before acting on it.
 - Use the full-width comma `，` and period `．` instead of `、` and `。`.
 - Insert a half-width space between Japanese text and English words or
   half-width numbers. Do not insert one after a full-width comma or period.
+- Default to noun-endings (体言止め) and plain verb/adjective endings; Fall
+  back to です/ます rather than だ/である. Keep sentences short and crisp.
 
 # Notes
 
