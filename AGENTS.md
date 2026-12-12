@@ -8,9 +8,8 @@ to configure something (including yourself), consider working on this
 repository.
 
 Your task often begins (and ends) with read-only research into configuration,
-software, or services that may be integrated into the repository.
-
-Be conservative when making changes.
+software, or services that may be integrated into the repository. Do not start
+editing any files without permission.
 
 ## Shortcuts
 
