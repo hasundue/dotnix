@@ -15,6 +15,7 @@ let
       dprint = {
         enable = true;
         includes = [ "*.md" ];
+        excludes = [ "**/pi/agent/prompts/*.md" ];
         settings = {
           lineWidth = 80;
           plugins = [ (toString dprintMarkdown) ];
