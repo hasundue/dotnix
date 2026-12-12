@@ -13,12 +13,10 @@ description: >
 
 This skill watches the desktop; it does not edit Niri's configuration. A
 keybinding, layout, or theme change belongs in the config, while a claim about
-what the desktop actually did belongs here.
-
-A desktop change can only be called verified when the thing the user will see
-was actually seen — and seeing it means the agent captured what the compositor
-and the notification daemon reported, at the moment it happened. Two rules carry
-this skill:
+what the desktop actually did belongs here. A desktop change can only be called
+verified when the thing the user will see was actually seen — and seeing it
+means the agent captured what the compositor and the notification daemon
+reported, at the moment it happened. Two rules carry this skill:
 
 - **Poll, do not sample.** A state that lasts three seconds proves nothing when
   it is checked once, thirty seconds later.
