@@ -32,6 +32,71 @@ assert lib.assertMsg (setupHooks != [ ]) "tuios: missing setup hook in ../worktr
 
   # Managed settings in config.d so config.toml stays writable by tuios.
   # See CONFIGURATION.md "Split the config into several files".
+  # 10-keys: Alt alone for panes/workspaces/sessions, no Super, WSL-safe.
+  # Panes on hjkl, workspaces on left/right, sessions on up/down.
+  xdg.configFile."tuios/config.d/10-keys.toml".source = toml.generate "tuios-keys.toml" {
+    startup = {
+      start_in_terminal_mode = true;
+    };
+    appearance = {
+      auto_enter_terminal_on_focus = "all";
+    };
+    keybindings = {
+      # tmux parity: leader matches tmux prefix (ctrl+space).
+      leader_key = "ctrl+space";
+      global = {
+        command_palette = [ "ctrl+shift+p" ];
+        terminal_focus_left = [ "alt+h" ];
+        terminal_focus_right = [ "alt+l" ];
+        focus_down = [ "alt+j" ];
+        focus_up = [ "alt+k" ];
+        next_workspace = [ "alt+right" ];
+        prev_workspace = [ "alt+left" ];
+        next_session = [ "alt+down" ];
+        prev_session = [ "alt+up" ];
+        switch_workspace_1 = [ "alt+1" ];
+        switch_workspace_2 = [ "alt+2" ];
+        switch_workspace_3 = [ "alt+3" ];
+        switch_workspace_4 = [ "alt+4" ];
+        switch_workspace_5 = [ "alt+5" ];
+        switch_workspace_6 = [ "alt+6" ];
+        switch_workspace_7 = [ "alt+7" ];
+        switch_workspace_8 = [ "alt+8" ];
+        switch_workspace_9 = [ "alt+9" ];
+        new_window = [ "alt+t" ];
+        close_window = [ "alt+q" ];
+        toggle_zoom = [ "alt+z" ];
+        # Swap the focused pane with the master pane (prefix L enter
+        # without the prefix).
+        swap_with_master = [ "alt+m" ];
+        swap_left = [ "alt+shift+h" ];
+        swap_right = [ "alt+shift+l" ];
+        swap_down = [ "alt+shift+j" ];
+        swap_up = [ "alt+shift+k" ];
+      };
+      terminal_mode = {
+        terminal_focus_left = [ ];
+        terminal_focus_right = [ ];
+        focus_down = [ ];
+        focus_up = [ ];
+        terminal_next_window = [ ];
+        terminal_prev_window = [ ];
+        # Ghostty takes shift+pgup/pgdn for its own scrollback, so only the
+        # Alt variants scroll the tuios pane. Plain pgup/pgdn stays
+        # with the pane (vim, less).
+        terminal_scroll_page_up = [ "alt+pgup" ];
+        terminal_scroll_page_down = [ "alt+pgdown" ];
+      };
+      # alt+shift+j/k moves to global swap, so window mode must not
+      # keep agent navigation on the same keys. Agents stay on
+      # ctrl+b J/K and the palette.
+      window_management = {
+        next_agent = [ ];
+        prev_agent = [ ];
+      };
+    };
+  };
+
   xdg.configFile."tuios/config.d/50-worktree.toml".source = toml.generate "tuios-worktree.toml" {
     worktree = {
       path = "~/.worktrees/{{ repo }}/{{ branch | slug }}";
