@@ -20,6 +20,7 @@
         "shift+end=scroll_to_bottom"
       ];
 
+      app-notifications = "no-clipboard-copy";
       mouse-hide-while-typing = true;
       window-padding-x = 6;
       window-padding-y = 4;
