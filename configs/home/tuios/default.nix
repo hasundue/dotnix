@@ -37,9 +37,18 @@ assert lib.assertMsg (setupHooks != [ ]) "tuios: missing setup hook in ../worktr
   xdg.configFile."tuios/config.d/10-keys.toml".source = toml.generate "tuios-keys.toml" {
     startup = {
       start_in_terminal_mode = true;
+      # New sessions start in master-stack (Xmonad style). Existing
+      # sessions keep their own mode; switch those from the palette
+      # ("Layout: master-stack").
+      layout = "master-stack";
     };
     appearance = {
       auto_enter_terminal_on_focus = "all";
+    };
+    workspaces = {
+      # Visiting an empty workspace opens a pane there, so the round trip
+      # never lands on a splash with nothing to type into.
+      new_window_when_empty = true;
     };
     keybindings = {
       # tmux parity: leader matches tmux prefix (ctrl+space).
