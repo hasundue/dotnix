@@ -15,6 +15,56 @@ let
     "101" = 0; # use_dictionary_suggest
   };
 
+  # Numbers and symbols default to halfwidth preedit with conversion memory.
+  # Punctuation and alphabet stay untouched, so fullwidth punctuation survives.
+  # 0 is HALF_WIDTH, 1 is FULL_WIDTH, 2 is LAST_FORM (remember last choice).
+  # Tilde and ?! stay at the Mozc default 1,2 for fullwidth-first input.
+  characterFormRules = [
+    {
+      group = "0";
+      preedit = 0;
+      conversion = 2;
+    }
+    {
+      group = "(){}[]";
+      preedit = 0;
+      conversion = 2;
+    }
+    {
+      group = "\"'";
+      preedit = 0;
+      conversion = 2;
+    }
+    {
+      group = ":;";
+      preedit = 0;
+      conversion = 2;
+    }
+    {
+      group = "#%&@$^_|`\\";
+      preedit = 0;
+      conversion = 2;
+    }
+    {
+      group = "~";
+      preedit = 1;
+      conversion = 2;
+    }
+    {
+      group = "<>=+-/*";
+      preedit = 0;
+      conversion = 2;
+    }
+    {
+      group = "?!";
+      preedit = 1;
+      conversion = 2;
+    }
+  ];
+  characterFormRulesFile = pkgs.writeText "mozc-character-form-rules.json" (
+    builtins.toJSON characterFormRules
+  );
+
   # `Mozc Settings` in fcitx5-configtool runs `mozc_tool` from PATH, but the
   # nixpkgs package only installs it under $out/lib/mozc.
   mozcTool = pkgs.writeShellScriptBin "mozc_tool" ''
@@ -29,7 +79,7 @@ in
     if [ -f "$config" ]; then
       $DRY_RUN_CMD ${pkgs.python3.interpreter} ${./mozc-config.py} "$config" ${
         lib.concatStringsSep " " (lib.mapAttrsToList (field: value: "${field}=${toString value}") settings)
-      }
+      } --rules ${characterFormRulesFile}
     fi
   '';
 }
