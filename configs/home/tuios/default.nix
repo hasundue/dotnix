@@ -97,6 +97,21 @@ assert lib.assertMsg (setupHooks != [ ]) "tuios: missing setup hook in ../worktr
     };
   };
 
+  xdg.configFile."tuios/config.d/20-look.toml".source = toml.generate "tuios-look.toml" {
+    appearance = {
+      # Built-in kanagawa keeps the chrome on the same palette as the
+      # rest of the system (stylix, Ghostty, fish) instead of inheriting
+      # raw terminal colors, whose bright slots stick out in tuios.
+      theme = "kanagawa";
+      # Kanagawa's normal red (#e82424) is harsh for inactive borders,
+      # so draw them muted instead of switching the whole theme.
+      border_unfocused_color = "muted";
+      sidebar = {
+        position = "left";
+      };
+    };
+  };
+
   xdg.configFile."tuios/config.d/50-worktree.toml".source = toml.generate "tuios-worktree.toml" {
     worktree = {
       path = "~/.worktrees/{{ repo }}/{{ branch | slug }}";
