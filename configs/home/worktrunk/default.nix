@@ -11,6 +11,7 @@ in
     enable = true;
     settings = {
       "skip-shell-integration-prompt" = true;
+      worktree-path = "~/.worktrees/{{ repo }}/{{ branch | sanitize }}";
       merge.commit = false; # --no-commit by default
       merge.squash = false; # merge the branch's commits as they stand
     }
