@@ -33,6 +33,7 @@
     ./pi
     ./television.nix
     ./tmux.nix
+    ./tuios
     ./worktrunk
     ./zellij
   ];
