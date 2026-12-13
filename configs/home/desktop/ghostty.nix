@@ -21,11 +21,11 @@
       ];
 
       mouse-hide-while-typing = true;
-      window-padding-x = 10;
-      window-padding-y = 10;
+      window-padding-x = 6;
+      window-padding-y = 4;
       window-padding-balance = "equal";
-      adjust-cell-height = "5%";
-      adjust-cell-width = "-5%"; # Optimized for PlemolJP35 Console
+      adjust-cell-height = "4%";
+      adjust-cell-width = "-8%"; # Optimized for PlemolJP35 Console
 
       alpha-blending = "linear-corrected";
       font-style = "Medium";
