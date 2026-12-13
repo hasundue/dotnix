@@ -12,10 +12,8 @@
 # profile and the trial so the two cannot drift.
 #
 # `nix run .#pi` evaluates this file directly, so it stays free of Home
-# Manager state: only `pkgs` and paths next to this file. Modules that extend
-# `programs.pi-coding-agent.settings` elsewhere (for example
-# ../../herdr/default.nix) shape the live profile only; a trial run starts from
-# this file.
+# Manager state: only `pkgs` and paths next to this file. A trial run starts
+# from this file.
 { pkgs }:
 {
   keybindings = {
