@@ -60,6 +60,9 @@
       ./agent/extensions/sleep-inhibitor
     ];
     packages = [
+      "npm:pi-polish"
+      "npm:pi-context-bar"
+      "npm:pi-context-view"
       {
         # Only install the skill.
         source = "github.com/1broseidon/ketch";
